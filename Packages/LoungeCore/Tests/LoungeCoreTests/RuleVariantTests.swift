@@ -143,20 +143,19 @@ final class RuleVariantTests: XCTestCase {
         XCTAssertEqual(UnoPreset.selectable, [.classic, .flip, .noMercy, .attack, .teams, .sevenO, .custom])
     }
 
-    func testJoinClaimHostAndTransfer() throws {
+    func testJoinSeatsMemberAndHostTransfer() throws {
         var session = Session(hostId: a, members: [
             SessionMember(profile: PlayerProfile(playerId: a, displayName: "A"), seatIndex: 0),
         ])
-        let joinEvents = session.join(SessionMember(profile: PlayerProfile(playerId: b, displayName: "B")), claimHost: true)
-        XCTAssertEqual(session.hostId, b)
-        XCTAssertEqual(joinEvents.last, .hostTransferred(newHostId: b))
-        XCTAssertEqual(session.members.first(where: { $0.playerId == b })?.seatIndex, 1)
+        let joinEvents = session.join(SessionMember(profile: PlayerProfile(playerId: b, displayName: "B")))
+        XCTAssertEqual(session.hostId, a)
+        XCTAssertEqual(joinEvents, [.memberJoined(playerId: b, displayName: "B", seatIndex: 1, marker: SeatMarker.marker(forSeatIndex: 1))])
+
+        XCTAssertTrue(session.join(SessionMember(profile: PlayerProfile(playerId: b, displayName: "B"))).isEmpty)
 
         session.join(SessionMember(profile: PlayerProfile(playerId: c, displayName: "C")))
-        XCTAssertEqual(session.hostId, b)
-
-        XCTAssertThrowsError(try session.transferHost(from: a, to: c))
-        XCTAssertEqual(try session.transferHost(from: b, to: c), .hostTransferred(newHostId: c))
+        XCTAssertThrowsError(try session.transferHost(from: b, to: c))
+        XCTAssertEqual(try session.transferHost(from: a, to: c), .hostTransferred(newHostId: c))
         XCTAssertEqual(session.hostId, c)
     }
 

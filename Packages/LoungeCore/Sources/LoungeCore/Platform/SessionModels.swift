@@ -96,9 +96,8 @@ public struct Session: Codable, Sendable, Equatable {
         members[idx].profile.displayName = validated
     }
 
-    /// `claimHost` comes from the testing-only "Always host when I join" setting; production servers must ignore it.
     @discardableResult
-    public mutating func join(_ member: SessionMember, claimHost: Bool = false) -> [SessionEvent] {
+    public mutating func join(_ member: SessionMember) -> [SessionEvent] {
         var events: [SessionEvent] = []
         if let idx = members.firstIndex(where: { $0.playerId == member.playerId }) {
             members[idx].isConnected = true
@@ -116,10 +115,6 @@ public struct Session: Codable, Sendable, Equatable {
                 seatIndex: seatIndex,
                 marker: seated.marker
             ))
-        }
-        if claimHost, hostId != member.playerId {
-            hostId = member.playerId
-            events.append(.hostTransferred(newHostId: member.playerId))
         }
         return events
     }

@@ -71,10 +71,6 @@ public final class LocalTableModel {
     /// When true, non-human seats auto-play after a short delay. The switch is shown only in testing builds.
     public var useMockOpponents: Bool = true
 
-    public var alwaysHostOnJoin: Bool = DeveloperSettings.alwaysHostOnJoin {
-        didSet { DeveloperSettings.alwaysHostOnJoin = alwaysHostOnJoin }
-    }
-
     private var voteTimer: Timer?
     private var mockTimer: Timer?
 
@@ -161,10 +157,6 @@ public final class LocalTableModel {
         phase = .lobby
         unoState = nil
         tableNotice = nil
-        // Returning to the lobby stands in for rejoining until M3a sessions exist.
-        if DeveloperSettings.alwaysHostOnJoin, let human = humanPlayer {
-            hostId = human.playerId
-        }
     }
 
     // MARK: - Host
@@ -178,14 +170,13 @@ public final class LocalTableModel {
         phase = .results
     }
 
-    /// Join payload for online play (M3a). Claims host only when the testing-build setting is on.
+    /// Join payload for online play (M3a).
     public func makeJoinRequest(sessionId: SessionID, inviteToken: String?) -> JoinSessionRequest? {
         guard let human = humanPlayer else { return nil }
         return JoinSessionRequest(
             sessionId: sessionId,
             inviteToken: inviteToken,
-            profile: PlayerProfile(playerId: human.playerId, displayName: human.displayName, trophies: human.trophies),
-            claimHost: DeveloperSettings.alwaysHostOnJoin
+            profile: PlayerProfile(playerId: human.playerId, displayName: human.displayName, trophies: human.trophies)
         )
     }
 
