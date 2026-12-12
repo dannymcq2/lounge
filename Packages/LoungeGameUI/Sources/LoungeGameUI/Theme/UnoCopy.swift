@@ -7,8 +7,9 @@ public extension UnoPreset {
         case .flip: return "Flip"
         case .noMercy: return "No Mercy"
         case .attack: return "Attack"
+        case .teams: return "Teams"
+        case .sevenO: return "Seven-O"
         case .allWild: return "All Wild"
-        case .minimalista: return "Minimalista"
         case .custom: return "Custom"
         }
     }
@@ -19,9 +20,10 @@ public extension UnoPreset {
         case .flip: return "Light and dark sides with flipped rules mid-game."
         case .noMercy: return "Stacking draws and brutal penalties."
         case .attack: return "Keep drawing until you find a play — party chaos."
+        case .teams: return "Partners sit opposite; one going out wins for both."
+        case .sevenO: return "Sevens swap hands; zeros rotate every hand."
         case .allWild: return "Every card is wild; color calls every play."
-        case .minimalista: return "Smaller hands and a simpler table."
-        case .custom: return "Host toggles individual rules."
+        case .custom: return "Host toggles stacking, Seven-O, and Jump-In."
         }
     }
 }
@@ -34,4 +36,8 @@ public extension UnoDrawMode {
         case .drawUntilMatchOptional: return "Draw until match, keep drawing if you want"
         }
     }
+}
+
+public extension UnoColor {
+    var displayTitle: String { rawValue.capitalized }
 }

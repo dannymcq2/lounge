@@ -16,15 +16,18 @@ public struct ResultsView: View {
 
     public var body: some View {
         VStack(spacing: 18) {
-            Text("Match over")
+            Text(winners.isEmpty ? "Game ended" : "Match over")
                 .font(.title.weight(.bold))
             if let winner = winners.first {
                 Circle().fill(winner.marker.color).frame(width: 56, height: 56)
                 Text(winner.displayName)
                     .font(.title2.weight(.semibold))
-                Text("wins")
+                Text(winners.count > 1 ? "and partners win" : "wins")
                     .foregroundStyle(.secondary)
                 TrophyBadge(wins: winner.trophies.totalWins)
+            } else {
+                Text("The host ended the match.")
+                    .foregroundStyle(.secondary)
             }
 
             VStack(alignment: .leading, spacing: 8) {
@@ -40,13 +43,15 @@ public struct ResultsView: View {
             .padding()
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
 
-            Button {
-                model.playAgain()
-            } label: {
-                Text("Play again")
-                    .frame(maxWidth: .infinity)
+            if !winners.isEmpty {
+                Button {
+                    model.playAgain()
+                } label: {
+                    Text("Play again")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
             }
-            .buttonStyle(.borderedProminent)
 
             Button {
                 model.openGamePicker()

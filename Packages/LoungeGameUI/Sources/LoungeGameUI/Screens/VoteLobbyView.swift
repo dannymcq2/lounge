@@ -49,19 +49,22 @@ public struct VoteLobbyView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
 
-            Button("Have mocks vote") {
-                for player in model.players where !player.isHuman {
-                    let pick = model.voteOptions.randomElement() ?? .uno
-                    model.castVote(playerId: player.playerId, game: pick)
+            if BuildChannel.isTesting {
+                Button("Have mocks vote") {
+                    for player in model.players where !player.isHuman {
+                        let pick = model.voteOptions.randomElement() ?? .uno
+                        model.castVote(playerId: player.playerId, game: pick)
+                    }
                 }
+                .buttonStyle(.bordered)
             }
-            .buttonStyle(.bordered)
 
             Button("End vote now") { model.finishVote() }
                 .buttonStyle(.borderedProminent)
         }
         .padding(20)
         .onAppear {
+            guard BuildChannel.isTesting, model.useMockOpponents else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
                 guard model.phase == .voting, model.votes.isEmpty else { return }
                 for player in model.players where !player.isHuman {
@@ -74,7 +77,7 @@ public struct VoteLobbyView: View {
     private func title(for game: GameID, index: Int) -> String {
         switch game {
         case .uno:
-            return index == 0 ? "Uno Classic" : "Uno No Mercy"
+            return index == 0 ? "Classic" : "No Mercy"
         case .holdem:
             return "Texas Hold’em"
         case .battleship:

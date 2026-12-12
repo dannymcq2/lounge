@@ -10,6 +10,7 @@ import LoungeGameUI
 
 class MessagesViewController: MSMessagesAppViewController {
     private var hostingController: UIHostingController<RootFlowView>?
+    private let model = LocalTableModel()
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -29,7 +30,9 @@ class MessagesViewController: MSMessagesAppViewController {
     }
 
     private func embedFlow(compact: Bool) {
-        let root = RootFlowView(compact: compact)
+        let root = RootFlowView(compact: compact, model: model) { [weak self] in
+            self?.requestPresentationStyle(.expanded)
+        }
         if let hostingController {
             hostingController.rootView = root
             return

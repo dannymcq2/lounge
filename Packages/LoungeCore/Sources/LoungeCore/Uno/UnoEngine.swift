@@ -17,7 +17,6 @@ public enum UnoEngine: GameEngine {
         ruleSet: UnoRuleSet,
         seed: UInt64
     ) -> UnoState {
-        _ = teams
         precondition(playerRange.contains(players.count), "Uno supports 2...6 players")
 
         var deck: [UnoCard]
@@ -95,18 +94,40 @@ public enum UnoEngine: GameEngine {
             isDrawing: false,
             finished: false,
             winnerIds: [],
-            seed: seed
+            seed: seed,
+            teams: ruleSet.teamPlay ? partnerGroups(ordered: ordered, teams: teams) : []
         )
+    }
+
+    /// Explicit `teams` win; otherwise partners sit opposite (needs 4 or 6 players, else free-for-all).
+    private static func partnerGroups(ordered: [Seat], teams: [Team]?) -> [[PlayerID]] {
+        if let teams, !teams.isEmpty {
+            return teams.map { team in
+                team.seatIndexes.compactMap { index in
+                    ordered.first(where: { $0.seatIndex == index })?.playerId
+                }
+            }
+        }
+        guard ordered.count == 4 || ordered.count == 6 else { return [] }
+        let half = ordered.count / 2
+        return (0..<half).map { [ordered[$0].playerId, ordered[$0 + half].playerId] }
     }
 
     public static func legalActions(for player: PlayerID, in state: UnoState) -> [UnoAction] {
         guard !state.finished else { return [] }
-        guard state.currentPlayerId == player else { return [] }
         guard let pIndex = state.players.firstIndex(where: { $0.playerId == player }) else { return [] }
         let hand = state.players[pIndex].hand
         guard let top = state.discardTop else { return [] }
 
         var actions: [UnoAction] = []
+
+        guard state.currentPlayerId == player else {
+            guard state.ruleSet.jumpIn, state.pendingDrawCount == 0, !state.isDrawing, !top.isWild else { return [] }
+            for card in hand where !card.isWild && card.color == top.color && card.rank == top.rank {
+                appendPlay(&actions, card: card, playerIndex: pIndex, in: state)
+            }
+            return uniqueActions(actions)
+        }
 
         if state.pendingDrawCount > 0 {
             if state.ruleSet.allowStackDrawTwo {
@@ -138,7 +159,7 @@ public enum UnoEngine: GameEngine {
                 if !playable.isEmpty {
                     actions.append(.stopDrawing)
                     for card in playable {
-                        appendPlay(&actions, card: card)
+                        appendPlay(&actions, card: card, playerIndex: pIndex, in: state)
                     }
                 }
             }
@@ -147,7 +168,7 @@ public enum UnoEngine: GameEngine {
 
         let playable = hand.filter { $0.matches(top: top, currentColor: state.currentColor) }
         for card in playable {
-            appendPlay(&actions, card: card)
+            appendPlay(&actions, card: card, playerIndex: pIndex, in: state)
         }
         actions.append(.draw)
         if hand.count == 1 {
@@ -158,8 +179,20 @@ public enum UnoEngine: GameEngine {
 
     public static func apply(_ action: UnoAction, from player: PlayerID, to state: UnoState) throws -> UnoState {
         guard !state.finished else { throw GameEngineError.gameAlreadyFinished }
-        guard state.currentPlayerId == player else { throw GameEngineError.notPlayersTurn }
         let legal = legalActions(for: player, in: state)
+
+        if state.currentPlayerId != player {
+            // Jump-in: an identical card played out of turn takes the turn from there.
+            guard case .play(let cardId, let chosenColor, let swapWith) = action,
+                  legal.contains(action),
+                  let pIndex = state.players.firstIndex(where: { $0.playerId == player }) else {
+                throw GameEngineError.notPlayersTurn
+            }
+            var next = state
+            next.currentPlayerIndex = pIndex
+            return try applyPlay(playerIndex: pIndex, cardId: cardId, chosenColor: chosenColor, swapWith: swapWith, state: next)
+        }
+
         guard legal.contains(action) || softContains(legal, action) else {
             throw GameEngineError.illegalAction
         }
@@ -190,8 +223,8 @@ public enum UnoEngine: GameEngine {
             advanceTurn(&next)
             return next
 
-        case .play(let cardId, let chosenColor):
-            return try applyPlay(playerIndex: pIndex, cardId: cardId, chosenColor: chosenColor, state: next)
+        case .play(let cardId, let chosenColor, let swapWith):
+            return try applyPlay(playerIndex: pIndex, cardId: cardId, chosenColor: chosenColor, swapWith: swapWith, state: next)
         }
     }
 
@@ -204,7 +237,8 @@ public enum UnoEngine: GameEngine {
                     seatIndex: $0.seatIndex,
                     marker: $0.marker,
                     handCount: $0.hand.count,
-                    calledUno: $0.calledUno
+                    calledUno: $0.calledUno,
+                    teamIndex: state.teamIndex(of: $0.playerId)
                 )
             },
             currentPlayerId: state.currentPlayerId,
@@ -235,14 +269,29 @@ public enum UnoEngine: GameEngine {
 
     // MARK: - Internals
 
-    private static func appendPlay(_ actions: inout [UnoAction], card: UnoCard) {
-        if card.isWild {
-            for color in UnoColor.allCases {
-                actions.append(.play(cardId: card.id, chosenColor: color))
+    private static func appendPlay(_ actions: inout [UnoAction], card: UnoCard, playerIndex: Int, in state: UnoState) {
+        let colors: [UnoColor?] = card.isWild ? UnoColor.allCases : [nil]
+        let targets: [PlayerID?] = needsSwapTarget(card, playerIndex: playerIndex, in: state)
+            ? state.players.indices.filter { $0 != playerIndex }.map { state.players[$0].playerId }
+            : [nil]
+        for color in colors {
+            for target in targets {
+                actions.append(.play(cardId: card.id, chosenColor: color, swapWith: target))
             }
-        } else {
-            actions.append(.play(cardId: card.id, chosenColor: nil))
         }
+    }
+
+    /// A 7 under Seven-O needs a target, unless it is the player's last card (they win instead).
+    public static func needsSwapTarget(_ card: UnoCard, playerIndex: Int, in state: UnoState) -> Bool {
+        state.ruleSet.sevenO && card.rank == .seven && state.players[playerIndex].hand.count > 1
+    }
+
+    /// Forced plays pick the opponent holding the fewest cards.
+    private static func defaultSwapTarget(playerIndex: Int, in state: UnoState) -> PlayerID? {
+        state.players.indices
+            .filter { $0 != playerIndex }
+            .min(by: { state.players[$0].hand.count < state.players[$1].hand.count })
+            .map { state.players[$0].playerId }
     }
 
     private static func uniqueActions(_ actions: [UnoAction]) -> [UnoAction] {
@@ -295,6 +344,9 @@ public enum UnoEngine: GameEngine {
                         playerIndex: playerIndex,
                         cardId: drawn.id,
                         chosenColor: drawn.isWild ? .red : nil,
+                        swapWith: needsSwapTarget(drawn, playerIndex: playerIndex, in: next)
+                            ? defaultSwapTarget(playerIndex: playerIndex, in: next)
+                            : nil,
                         state: next,
                         fromForcedDraw: true
                     )
@@ -318,6 +370,7 @@ public enum UnoEngine: GameEngine {
         playerIndex: Int,
         cardId: String,
         chosenColor: UnoColor?,
+        swapWith: PlayerID? = nil,
         state: UnoState,
         fromForcedDraw: Bool = false
     ) throws -> UnoState {
@@ -339,6 +392,16 @@ public enum UnoEngine: GameEngine {
             }
         }
 
+        var swapIndex: Int?
+        if needsSwapTarget(card, playerIndex: playerIndex, in: next) {
+            guard let swapWith,
+                  let target = next.players.firstIndex(where: { $0.playerId == swapWith }),
+                  target != playerIndex else {
+                throw GameEngineError.illegalAction
+            }
+            swapIndex = target
+        }
+
         if card.isWild {
             guard let chosenColor else { throw GameEngineError.illegalAction }
             next.currentColor = chosenColor
@@ -351,8 +414,13 @@ public enum UnoEngine: GameEngine {
         next.isDrawing = false
 
         if next.players[playerIndex].hand.count == 0 {
+            let winner = next.players[playerIndex].playerId
             next.finished = true
-            next.winnerIds = [next.players[playerIndex].playerId]
+            if let team = next.teamIndex(of: winner) {
+                next.winnerIds = next.teams[team]
+            } else {
+                next.winnerIds = [winner]
+            }
             return next
         }
 
@@ -360,6 +428,23 @@ public enum UnoEngine: GameEngine {
             // Uno reminder is optional; not calling is allowed in M1 classic.
         } else {
             next.players[playerIndex].calledUno = false
+        }
+
+        if let swapIndex {
+            let mine = next.players[playerIndex].hand
+            next.players[playerIndex].hand = next.players[swapIndex].hand
+            next.players[swapIndex].hand = mine
+            next.players[playerIndex].calledUno = false
+            next.players[swapIndex].calledUno = false
+        } else if next.ruleSet.sevenO, card.rank == .zero {
+            let count = next.players.count
+            let hands = next.players.map(\.hand)
+            for i in hands.indices {
+                next.players[(i + next.direction + count) % count].hand = hands[i]
+            }
+            for i in next.players.indices {
+                next.players[i].calledUno = false
+            }
         }
 
         switch card.rank {
