@@ -53,8 +53,10 @@ public final class LocalTableModel {
     public var customSevenO: Bool = false
     public var customJumpIn: Bool = false
     public var voteCountdownSeconds: Int = 15
-    public var voteOptions: [GameID] = []
-    public var votes: [PlayerID: GameID] = [:]
+    public var voteOptions: [VoteOption] = []
+    public var votes: [PlayerID: VoteOption] = [:]
+    /// The choice that won the last vote, shown briefly before the match starts.
+    public var voteResult: VoteOption?
     public var voteEndsAt: Date?
     public var voteSecondsRemaining: Int = 15
     public var matchCount: Int = 0
@@ -211,29 +213,32 @@ public final class LocalTableModel {
 
     // MARK: - Vote
 
-    public func startVote(hostPickedOptions: [GameID]? = nil) {
-        let pool = enabledGames.isEmpty ? GameID.allCases.filter { $0 == .uno } : enabledGames
+    public func startVote(hostPickedOptions: [VoteOption]? = nil) {
         if let hostPickedOptions, hostPickedOptions.count == 2 {
             voteOptions = hostPickedOptions
         } else {
-            let shuffled = SeededShuffle.shuffled(pool, seed: UInt64.random(in: 1...UInt64.max))
-            if shuffled.count >= 2 {
-                voteOptions = Array(shuffled.prefix(2))
-            } else {
-                // Only Uno exists in M2 catalog — duplicate with label distinction in UI.
-                voteOptions = [.uno, .uno]
-            }
+            var rng = SystemRandomNumberGenerator()
+            voteOptions = VoteOption.randomPair(
+                games: enabledGames.isEmpty ? [.uno] : enabledGames,
+                playerCount: players.count,
+                using: &rng
+            )
         }
         votes = [:]
+        voteResult = nil
         voteSecondsRemaining = voteCountdownSeconds
         voteEndsAt = Date().addingTimeInterval(TimeInterval(voteCountdownSeconds))
         phase = .voting
         startVoteTimer()
     }
 
-    public func castVote(playerId: PlayerID, game: GameID) {
-        guard phase == .voting, voteOptions.contains(game) else { return }
-        votes[playerId] = game
+    public func castVote(playerId: PlayerID, option: VoteOption) {
+        guard phase == .voting, voteResult == nil, voteOptions.contains(option) else { return }
+        votes[playerId] = option
+    }
+
+    public func voteCount(for option: VoteOption) -> Int {
+        votes.values.filter { $0 == option }.count
     }
 
     private func startVoteTimer() {
@@ -249,16 +254,26 @@ public final class LocalTableModel {
         }
     }
 
+    /// Most votes wins; ties break randomly. The winner shows for a moment, then the match starts.
     public func finishVote() {
+        guard phase == .voting, voteResult == nil, !voteOptions.isEmpty else { return }
         voteTimer?.invalidate()
         voteTimer = nil
-        var counts: [GameID: Int] = [:]
-        for option in voteOptions { counts[option] = 0 }
-        for vote in votes.values { counts[vote, default: 0] += 1 }
-        let maxVotes = counts.values.max() ?? 0
-        let tied = counts.filter { $0.value == maxVotes }.map(\.key)
-        selectedGame = tied.randomElement() ?? voteOptions[0]
-        beginMatch(game: selectedGame)
+        let maxVotes = voteOptions.map(voteCount(for:)).max() ?? 0
+        let winner = voteOptions.filter { voteCount(for: $0) == maxVotes }.randomElement() ?? voteOptions[0]
+        voteResult = winner
+        voteTimer = Timer.scheduledTimer(withTimeInterval: 1.6, repeats: false) { [weak self] _ in
+            Task { @MainActor in self?.startVotedMatch() }
+        }
+    }
+
+    private func startVotedMatch() {
+        guard phase == .voting, let winner = voteResult else { return }
+        voteTimer = nil
+        if let preset = winner.preset {
+            selectedPreset = preset
+        }
+        beginMatch(game: winner.game)
     }
 
     // MARK: - Match
