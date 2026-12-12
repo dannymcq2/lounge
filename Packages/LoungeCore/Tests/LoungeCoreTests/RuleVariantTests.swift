@@ -242,6 +242,17 @@ final class RuleVariantTests: XCTestCase {
         XCTAssertEqual(s.players.count * 5 + s.drawPile.count + s.discardPile.count, 56)
     }
 
+    func testFirstTurnRotatesAroundTheTable() {
+        let seats = [a, b, c].enumerated().map { Seat(playerId: $1, displayName: $1.rawValue, seatIndex: $0) }
+        for seed: UInt64 in [1, 2, 3, 4, 5, 6, 7, 8] {
+            let base = UnoEngine.setup(players: seats, teams: nil, ruleSet: .preset(.classic), seed: seed, firstTurn: 0)
+            for round in 1...4 {
+                let s = UnoEngine.setup(players: seats, teams: nil, ruleSet: .preset(.classic), seed: seed, firstTurn: round)
+                XCTAssertEqual(s.currentPlayerIndex, (base.currentPlayerIndex + round) % 3, "seed \(seed) round \(round)")
+            }
+        }
+    }
+
     func testTeamsFallBackToFreeForAllWithOddPlayers() {
         let seats = [a, b, c].enumerated().map { Seat(playerId: $1, displayName: $1.rawValue, seatIndex: $0) }
         let s = UnoEngine.setup(players: seats, teams: nil, ruleSet: .preset(.teams), seed: 5)

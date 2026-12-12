@@ -17,6 +17,17 @@ public enum UnoEngine: GameEngine {
         ruleSet: UnoRuleSet,
         seed: UInt64
     ) -> UnoState {
+        setup(players: players, teams: teams, ruleSet: ruleSet, seed: seed, firstTurn: 0)
+    }
+
+    /// `firstTurn` is an index into the seat order (wraps), so rounds can rotate who starts.
+    public static func setup(
+        players: [Seat],
+        teams: [Team]?,
+        ruleSet: UnoRuleSet,
+        seed: UInt64,
+        firstTurn: Int
+    ) -> UnoState {
         precondition(playerRange.contains(players.count), "Uno supports 2...6 players")
 
         var deck = UnoDeckFactory.deck(ruleSet.deck, seed: seed)
@@ -56,7 +67,7 @@ public enum UnoEngine: GameEngine {
 
         // Starter effects: skip, reverse, and colored draw cards.
         var direction = 1
-        var currentIndex = 0
+        var currentIndex = ((firstTurn % playerStates.count) + playerStates.count) % playerStates.count
         var pendingDraw = 0
         if let top = discard.last, !top.isWild {
             switch top.rank {
