@@ -249,7 +249,7 @@ final class RuleVariantTests: XCTestCase {
     }
 
     func testPickerListsEveryBuiltPreset() {
-        XCTAssertEqual(UnoPreset.selectable, [.classic, .flip, .noMercy, .attack, .teams, .sevenO, .express, .allWild, .custom])
+        XCTAssertEqual(UnoPreset.selectable, [.classic, .flip, .noMercy, .attack, .teams, .sevenO, .express, .allWild, .flex, .custom])
     }
 
     func testJoinSeatsMemberAndHostTransfer() throws {

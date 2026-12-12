@@ -9,13 +9,15 @@ public enum UnoAction: Codable, Sendable, Equatable {
     case callUno
     /// Teams: give one card to your partner, once per turn. Your turn continues.
     case passCard(cardId: String)
+    /// Flex: play an action card powered up, spending a full meter.
+    case flexPlay(cardId: String, chosenColor: UnoColor?)
 
     private enum CodingKeys: String, CodingKey {
         case type, cardId, chosenColor, swapWith
     }
 
     private enum Kind: String, Codable {
-        case play, draw, stopDrawing, pass, callUno, passCard
+        case play, draw, stopDrawing, pass, callUno, passCard, flexPlay
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -37,6 +39,10 @@ public enum UnoAction: Codable, Sendable, Equatable {
         case .passCard(let cardId):
             try c.encode(Kind.passCard, forKey: .type)
             try c.encode(cardId, forKey: .cardId)
+        case .flexPlay(let cardId, let chosenColor):
+            try c.encode(Kind.flexPlay, forKey: .type)
+            try c.encode(cardId, forKey: .cardId)
+            try c.encodeIfPresent(chosenColor, forKey: .chosenColor)
         }
     }
 
@@ -59,6 +65,11 @@ public enum UnoAction: Codable, Sendable, Equatable {
             self = .callUno
         case .passCard:
             self = .passCard(cardId: try c.decode(String.self, forKey: .cardId))
+        case .flexPlay:
+            self = .flexPlay(
+                cardId: try c.decode(String.self, forKey: .cardId),
+                chosenColor: try c.decodeIfPresent(UnoColor.self, forKey: .chosenColor)
+            )
         }
     }
 }

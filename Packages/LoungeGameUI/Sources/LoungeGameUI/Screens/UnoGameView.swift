@@ -7,8 +7,13 @@ public struct UnoGameView: View {
     @State private var pendingSeven: UnoCard?
     @State private var confirmEndGame = false
     @State private var isGivingCard = false
+    @State private var isFlexing = false
+    @State private var pendingWildIsFlex = false
+    @Environment(\.colorScheme) private var colorScheme
 
     private let handCardWidth: CGFloat = 64
+
+    private var darkSide: Bool { model.publicView?.darkSide == true }
     private let pileCardWidth: CGFloat = 68
 
     public init(model: LocalTableModel) {
@@ -39,6 +44,21 @@ public struct UnoGameView: View {
         .padding(.horizontal, 14)
         .padding(.top, 4)
         .padding(.bottom, 12)
+        .background {
+            if darkSide {
+                LinearGradient(
+                    colors: [Color(red: 0.10, green: 0.06, blue: 0.16), Color(red: 0.02, green: 0.02, blue: 0.05)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea()
+                .transition(.opacity)
+            }
+        }
+        .environment(\.unoDarkSide, darkSide)
+        .environment(\.colorScheme, darkSide ? .dark : colorScheme)
+        .animation(.easeInOut(duration: 0.45), value: darkSide)
+        .sensoryFeedback(.impact(weight: .heavy), trigger: darkSide)
         .overlay {
             if pendingWild != nil {
                 wildColorPicker
@@ -47,7 +67,10 @@ public struct UnoGameView: View {
                     .id(launch.sequence)
             }
         }
-        .onChange(of: model.viewingAs) { isGivingCard = false }
+        .onChange(of: model.viewingAs) {
+            isGivingCard = false
+            isFlexing = false
+        }
         .confirmationDialog("Swap hands with", isPresented: Binding(
             get: { pendingSeven != nil },
             set: { if !$0 { pendingSeven = nil } }
@@ -98,6 +121,7 @@ public struct UnoGameView: View {
                     isActive: pub.currentPlayerId == player.playerId,
                     handCount: player.handCount,
                     knockedOut: player.knockedOut,
+                    flexReady: pub.usesFlex && player.flexCharge >= UnoRuleSet.flexCharge,
                     compact: true,
                     isHost: model.isHost(player.playerId),
                     teamLabel: player.teamIndex.map { ["A", "B", "C"][$0 % 3] }
@@ -122,8 +146,8 @@ public struct UnoGameView: View {
                 CardView(card: pub.discardTop, width: pileCardWidth, wildColor: pub.usesColors ? pub.currentColor : nil)
                 if pub.usesColors, let color = pub.currentColor {
                     HStack(spacing: 4) {
-                        Circle().fill(color.swatch).frame(width: 10, height: 10)
-                        Text(color.displayTitle)
+                        Circle().fill(color.swatch(dark: pub.darkSide)).frame(width: 10, height: 10)
+                        Text(color.displayTitle(dark: pub.darkSide))
                     }
                     .font(.caption2.weight(.semibold))
                 }
@@ -161,6 +185,29 @@ public struct UnoGameView: View {
         })
     }
 
+    private var flexableCards: Set<String> {
+        Set(legalActions.compactMap {
+            if case .flexPlay(let cardId, _) = $0 { return cardId }
+            return nil
+        })
+    }
+
+    @ViewBuilder
+    private var flexMeter: some View {
+        if let pub = model.publicView, pub.usesFlex,
+           let me = pub.players.first(where: { $0.playerId == model.viewingAs }) {
+            HStack(spacing: 3) {
+                ForEach(0..<UnoRuleSet.flexCharge, id: \.self) { slot in
+                    Image(systemName: slot < me.flexCharge ? "bolt.fill" : "bolt")
+                        .foregroundStyle(slot < me.flexCharge ? SeatMarker.gold.color : .secondary)
+                }
+            }
+            .font(.caption.weight(.bold))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Flex meter \(me.flexCharge) of \(UnoRuleSet.flexCharge)")
+        }
+    }
+
     @ViewBuilder
     private var partnerHand: some View {
         if let cards = model.activePartnerHand, let partner = model.activePartner {
@@ -177,7 +224,7 @@ public struct UnoGameView: View {
                     .padding(.vertical, 2)
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(partner.displayName)’s hand: \(cards.map(\.spokenName).joined(separator: ", "))")
+                .accessibilityLabel("\(partner.displayName)’s hand: \(cards.map { $0.spokenName(dark: darkSide) }.joined(separator: ", "))")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -186,25 +233,40 @@ public struct UnoGameView: View {
     private var hand: some View {
         let cards = model.activeVisibleHand
         let passable = passableCards
-        let playable = isGivingCard ? passable : legalPlays
+        let flexable = flexableCards
+        let playable = isGivingCard ? passable : isFlexing ? flexable : legalPlays
+        let picking = isGivingCard || isFlexing
         let usesLauncher = model.publicView?.usesLauncher == true && model.publicView?.pendingDrawCount == 0
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(isGivingCard ? "Pick a card to give" : "Your hand")
+                Text(isGivingCard ? "Pick a card to give" : isFlexing ? "Pick a card to power up" : "Your hand")
                     .font(.headline)
+                if !picking { flexMeter }
                 Spacer()
-                if isGivingCard {
-                    Button("Cancel") { isGivingCard = false }
-                        .buttonStyle(.bordered)
+                if picking {
+                    Button("Cancel") {
+                        isGivingCard = false
+                        isFlexing = false
+                    }
+                    .buttonStyle(.bordered)
                 } else {
                     if !passable.isEmpty {
                         Button("Give a card") { isGivingCard = true }
                             .buttonStyle(.bordered)
                     }
+                    if !flexable.isEmpty {
+                        Button {
+                            isFlexing = true
+                        } label: {
+                            Label("Flex", systemImage: "bolt.fill")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(SeatMarker.gold.color)
+                    }
                     Button(usesLauncher ? "Launcher" : "Draw") { model.applyUnoAction(.draw) }
                         .buttonStyle(.bordered)
                 }
-                if !isGivingCard, let state = model.unoState,
+                if !picking, let state = model.unoState,
                    let viewer = model.viewingAs,
                    UnoEngine.legalActions(for: viewer, in: state).contains(.stopDrawing) {
                     Button("Stop drawing") { model.applyUnoAction(.stopDrawing) }
@@ -233,18 +295,20 @@ public struct UnoGameView: View {
                     ForEach(UnoColor.allCases, id: \.self) { color in
                         Button {
                             if let card = pendingWild {
-                                model.applyUnoAction(.play(cardId: card.id, chosenColor: color))
+                                model.applyUnoAction(pendingWildIsFlex
+                                    ? .flexPlay(cardId: card.id, chosenColor: color)
+                                    : .play(cardId: card.id, chosenColor: color))
                             }
                             pendingWild = nil
                         } label: {
                             Circle()
-                                .fill(color.swatch)
+                                .fill(color.swatch(dark: darkSide))
                                 .frame(width: 52, height: 52)
                                 .overlay(Circle().strokeBorder(.white, lineWidth: 2))
                                 .shadow(color: .black.opacity(0.2), radius: 3, y: 1)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(color.displayTitle)
+                        .accessibilityLabel(color.displayTitle(dark: darkSide))
                     }
                 }
                 Button("Cancel") { pendingWild = nil }
@@ -257,11 +321,16 @@ public struct UnoGameView: View {
     }
 
     private func play(_ card: UnoCard) {
+        let flexing = isFlexing
+        isFlexing = false
+        pendingWildIsFlex = flexing
         if isGivingCard {
             isGivingCard = false
             model.applyUnoAction(.passCard(cardId: card.id))
         } else if let state = model.unoState, UnoEngine.needsColor(card, in: state) {
             pendingWild = card
+        } else if flexing {
+            model.applyUnoAction(.flexPlay(cardId: card.id, chosenColor: nil))
         } else if needsSwapTarget(card) {
             pendingSeven = card
         } else {
@@ -358,6 +427,7 @@ private struct HandFan: View {
     var cardWidth: CGFloat
     var onPlay: (UnoCard) -> Void
     @State private var focused: Int?
+    @Environment(\.unoDarkSide) private var dark
 
     var body: some View {
         GeometryReader { geo in
@@ -399,7 +469,7 @@ private struct HandFan: View {
         .accessibilityRepresentation {
             HStack {
                 ForEach(cards) { card in
-                    Button(card.spokenName) { onPlay(card) }
+                    Button(card.spokenName(dark: dark)) { onPlay(card) }
                 }
             }
         }
