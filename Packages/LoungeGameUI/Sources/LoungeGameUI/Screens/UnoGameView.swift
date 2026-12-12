@@ -159,26 +159,8 @@ public struct UnoGameView: View {
                 Text("Waiting…")
                     .foregroundStyle(.secondary)
             } else {
-                GeometryReader { geo in
-                    let layout = FanLayout(count: cards.count, cardWidth: handCardWidth, available: geo.size.width)
-                    ZStack {
-                        ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
-                            let isPlayable = playable.contains(card.id)
-                            Button {
-                                play(card)
-                            } label: {
-                                CardView(card: card, width: handCardWidth)
-                                    .brightness(isPlayable ? 0 : -0.12)
-                            }
-                            .buttonStyle(.plain)
-                            .rotationEffect(.degrees(layout.angle(index)), anchor: .bottom)
-                            .offset(x: layout.x(index), y: layout.y(index) - (isPlayable ? 12 : 0))
-                            .zIndex(Double(index))
-                        }
-                    }
-                    .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
-                }
-                .frame(height: handCardWidth * 1.5 + 28)
+                HandFan(cards: cards, playable: playable, cardWidth: handCardWidth, onPlay: play)
+                    .frame(height: handCardWidth * 1.5 + 28)
             }
         }
     }
@@ -238,6 +220,66 @@ public struct UnoGameView: View {
     }
 }
 
+/// Press and slide across the fan to lift the card under your finger; release to play it,
+/// or slide well off the hand to cancel. A quick tap plays the card directly.
+private struct HandFan: View {
+    var cards: [UnoCard]
+    var playable: Set<String>
+    var cardWidth: CGFloat
+    var onPlay: (UnoCard) -> Void
+    @State private var focused: Int?
+
+    var body: some View {
+        GeometryReader { geo in
+            let layout = FanLayout(count: cards.count, cardWidth: cardWidth, available: geo.size.width)
+            ZStack {
+                ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
+                    let isPlayable = playable.contains(card.id)
+                    let isFocused = focused == index
+                    CardView(card: card, width: cardWidth)
+                        .brightness(isPlayable || isFocused ? 0 : -0.12)
+                        .scaleEffect(isFocused ? 1.3 : 1, anchor: .bottom)
+                        .rotationEffect(.degrees(isFocused ? 0 : layout.angle(index)), anchor: .bottom)
+                        .offset(x: layout.x(index), y: isFocused ? -28 : layout.y(index) - (isPlayable ? 12 : 0))
+                        .zIndex(isFocused ? Double(cards.count) : Double(index))
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        let index = isOnHand(value.location, in: geo.size)
+                            ? layout.index(at: value.location.x - geo.size.width / 2)
+                            : nil
+                        if focused != index {
+                            withAnimation(.snappy(duration: 0.15)) { focused = index }
+                        }
+                    }
+                    .onEnded { _ in
+                        let index = focused
+                        withAnimation(.snappy(duration: 0.15)) { focused = nil }
+                        if let index, cards.indices.contains(index) {
+                            onPlay(cards[index])
+                        }
+                    }
+            )
+            .sensoryFeedback(.selection, trigger: focused) { _, new in new != nil }
+        }
+        .accessibilityRepresentation {
+            HStack {
+                ForEach(cards) { card in
+                    Button(card.spokenName) { onPlay(card) }
+                }
+            }
+        }
+    }
+
+    private func isOnHand(_ point: CGPoint, in size: CGSize) -> Bool {
+        point.x >= 0 && point.x <= size.width && point.y >= -80 && point.y <= size.height + 40
+    }
+}
+
 /// Spreads a hand across the available width: wide gaps for small hands, overlap for big ones.
 private struct FanLayout {
     var count: Int
@@ -260,6 +302,13 @@ private struct FanLayout {
 
     func x(_ index: Int) -> CGFloat {
         CGFloat(Double(index) - mid) * step
+    }
+
+    /// Topmost card under an x offset from the fan's center (later cards sit on top).
+    func index(at offset: CGFloat) -> Int {
+        guard count > 1, step > 0 else { return 0 }
+        let raw = Double((offset + cardWidth / 2) / step) + mid
+        return min(count - 1, max(0, Int(raw.rounded(.down))))
     }
 
     func angle(_ index: Int) -> Double {
