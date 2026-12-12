@@ -11,6 +11,8 @@ enum RegistryError: Error, Equatable {
 actor PlayerRegistry {
     private var secretHashes: [PlayerID: String] = [:]
     private var tokens: [String: PlayerID] = [:]
+    /// Latest APNs device token for each player. One token per player; a new registration replaces it.
+    private var deviceTokens: [PlayerID: String] = [:]
 
     /// First call claims the id; later calls must present the same secret.
     func register(_ request: RegisterRequest) throws -> String {
@@ -28,5 +30,13 @@ actor PlayerRegistry {
 
     func player(forToken token: String) -> PlayerID? {
         tokens[token]
+    }
+
+    func setDeviceToken(_ token: String, for player: PlayerID) {
+        deviceTokens[player] = token
+    }
+
+    func deviceToken(for player: PlayerID) -> String? {
+        deviceTokens[player]
     }
 }

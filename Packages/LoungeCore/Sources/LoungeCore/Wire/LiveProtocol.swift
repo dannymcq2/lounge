@@ -36,6 +36,15 @@ public struct RegisterResponse: Codable, Sendable, Equatable {
     }
 }
 
+/// `POST /v1/devices`. The APNs token only — never cards, seeds, or hands.
+public struct RegisterDeviceRequest: Codable, Sendable, Equatable {
+    public var token: String
+
+    public init(token: String) {
+        self.token = token
+    }
+}
+
 public struct CreateSessionRequest: Codable, Sendable, Equatable {
     public var displayName: String
 

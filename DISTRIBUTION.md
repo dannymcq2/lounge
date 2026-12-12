@@ -41,7 +41,7 @@ You must do these in the portal (agents cannot finish them for you):
    - Ensure App IDs exist for `com.dannymchugh.Lounge` and `com.dannymchugh.Lounge.LoungeMessages`.
    - Enable **App Groups** (`group.com.dannymchugh.Lounge`) on both.
    - Enable **Keychain Sharing** on both.
-   - (Later, M3a) Enable **Push Notifications** on the app App ID and create an APNs Auth Key (`.p8`).
+   - Enable **Push Notifications** on the app App ID `com.dannymchugh.Lounge` and create an APNs Auth Key (`.p8`). The Messages extension does not need push. See `Server/README.md` for the `.p8` on the server, `aps-environment` (`development` now; `production` for TestFlight), and what to do if the provisioning profile does not include push yet.
 3. In **App Store Connect**:
    - Create / use the app listing **Lounge Party Games** with bundle ID `com.dannymchugh.Lounge` (listing name ≠ on-device display name).
    - Answer export compliance / encryption questions.

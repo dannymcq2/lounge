@@ -12,10 +12,12 @@ actor Room {
     private var sinks: [PlayerID: [ObjectIdentifier: any FrameSink]] = [:]
     private var hostGraceTask: Task<Void, Never>?
     private let hostGrace: Duration
+    private let push: any TurnPushing
 
-    init(core: RoomCore, hostGrace: Duration) {
+    init(core: RoomCore, hostGrace: Duration, push: any TurnPushing = SkippingTurnPush()) {
         self.core = core
         self.hostGrace = hostGrace
+        self.push = push
     }
 
     var sessionId: SessionID { core.session.id }
@@ -55,7 +57,20 @@ actor Room {
     }
 
     func handle(_ message: ClientMessage, from player: PlayerID) async {
+        let previousTurn = core.currentTurn
         await deliver(core.handle(message, from: player))
+        await pushIfTurnChanged(from: previousTurn)
+    }
+
+    private func pushIfTurnChanged(from previousTurn: PlayerID?) async {
+        let connected = Set(sinks.keys)
+        guard let player = TurnPushPolicy.recipient(
+            phase: core.session.phase,
+            previousTurn: previousTurn,
+            currentTurn: core.currentTurn,
+            connected: connected
+        ) else { return }
+        await push.yourTurn(playerId: player, sessionId: core.session.id)
     }
 
     private func scheduleHostTransfer() {
@@ -86,9 +101,11 @@ actor Room {
 actor RoomStore {
     private var rooms: [SessionID: Room] = [:]
     private let hostGrace: Duration
+    private let push: any TurnPushing
 
-    init(hostGrace: Duration) {
+    init(hostGrace: Duration, push: any TurnPushing = SkippingTurnPush()) {
         self.hostGrace = hostGrace
+        self.push = push
     }
 
     func create(host: PlayerProfile) throws -> CreateSessionResponse {
@@ -96,7 +113,7 @@ actor RoomStore {
         host.displayName = try DisplayName.validatedOrThrow(host.displayName)
         let invite = Secrets.token(bytes: 16)
         let core = RoomCore(host: host, inviteToken: invite, makeSeed: Secrets.seed)
-        let room = Room(core: core, hostGrace: hostGrace)
+        let room = Room(core: core, hostGrace: hostGrace, push: push)
         let id = core.session.id
         rooms[id] = room
         return CreateSessionResponse(sessionId: id, inviteToken: invite)

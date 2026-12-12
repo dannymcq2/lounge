@@ -11,6 +11,8 @@
 		584CFC3530CD199500DEA0F2 /* LoungeGameUI in Frameworks */ = {isa = PBXBuildFile; productRef = 58D1A91130CCCE45006553D8 /* LoungeGameUI */; };
 		584CFC3630CD199500DEA0F2 /* LoungeCore in Frameworks */ = {isa = PBXBuildFile; productRef = 58D1A90030CCCE45006553D8 /* LoungeCore */; };
 		584CFC3730CD199500DEA0F2 /* LoungeGameUI in Frameworks */ = {isa = PBXBuildFile; productRef = 58D1A91030CCCE45006553D8 /* LoungeGameUI */; };
+		584CFCAB30CD358200DEA0F2 /* LoungeClient in Frameworks */ = {isa = PBXBuildFile; productRef = 58D1A92130CCCE45006553D9 /* LoungeClient */; };
+		584CFCAC30CD358200DEA0F2 /* LoungeClient in Frameworks */ = {isa = PBXBuildFile; productRef = 58D1A92230CCCE45006553D9 /* LoungeClient */; };
 		58D1A87F30CCCE43006553D8 /* Messages.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 58D1A87E30CCCE43006553D8 /* Messages.framework */; };
 		58D1A88B30CCCE44006553D8 /* LoungeMessages.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 58D1A87C30CCCE43006553D8 /* LoungeMessages.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -46,19 +48,19 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		58D1A93130CCCE45006553D9 /* Exceptions for "Lounge" folder in "Lounge" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				Info.plist,
-			);
-			target = 58D1A86930CCCDBC006553D8 /* Lounge */;
-		};
 		58D1A88C30CCCE44006553D8 /* Exceptions for "LoungeMessages" folder in "LoungeMessages" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
 			);
 			target = 58D1A87B30CCCE43006553D8 /* LoungeMessages */;
+		};
+		58D1A93130CCCE45006553D9 /* Exceptions for "Lounge" folder in "Lounge" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 58D1A86930CCCDBC006553D8 /* Lounge */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -86,6 +88,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				584CFCAB30CD358200DEA0F2 /* LoungeClient in Frameworks */,
 				584CFC3730CD199500DEA0F2 /* LoungeGameUI in Frameworks */,
 				584CFC3630CD199500DEA0F2 /* LoungeCore in Frameworks */,
 			);
@@ -95,6 +98,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				584CFCAC30CD358200DEA0F2 /* LoungeClient in Frameworks */,
 				584CFC3530CD199500DEA0F2 /* LoungeGameUI in Frameworks */,
 				584CFC3430CD199500DEA0F2 /* LoungeCore in Frameworks */,
 				58D1A87F30CCCE43006553D8 /* Messages.framework in Frameworks */,

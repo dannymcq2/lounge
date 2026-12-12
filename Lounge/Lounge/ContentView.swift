@@ -10,6 +10,7 @@ struct ContentView: View {
 
     @State private var destination: Destination?
     @State private var online = OnlineTableModel()
+    @State private var openedInvite = false
 
     var body: some View {
         NavigationStack {
@@ -32,8 +33,16 @@ struct ContentView: View {
             }
         }
         .onOpenURL { url in
+            openedInvite = true
             destination = .online
             online.open(url)
+        }
+        .task {
+            guard online.savedSessionId != nil else { return }
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !openedInvite, destination == nil, online.session == nil else { return }
+            destination = .online
+            await online.resumeSavedSession()
         }
     }
 

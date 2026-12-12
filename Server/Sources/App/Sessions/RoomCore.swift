@@ -38,6 +38,12 @@ struct RoomCore {
         session.members.contains { $0.playerId == player }
     }
 
+    /// Whose turn it is while a match is in progress. Nil in the lobby and after the match.
+    var currentTurn: PlayerID? {
+        guard session.phase == .playing else { return nil }
+        return uno?.currentPlayerId
+    }
+
     func frame(for player: PlayerID, events: [SessionEvent] = [], ack: String? = nil, error: ServerError? = nil) -> ServerFrame {
         let game = uno.map { state in
             UnoClientView(

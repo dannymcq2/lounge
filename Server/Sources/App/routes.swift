@@ -49,6 +49,17 @@ func routes(_ app: Application, services: LoungeServices) throws {
         return .noContent
     }
 
+    v1.post("devices") { req async throws -> HTTPStatus in
+        let player = try await authenticatedPlayer(req, registry: registry)
+        let body = try req.content.decode(RegisterDeviceRequest.self)
+        let token = body.token.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !token.isEmpty, token.count <= 200, token.allSatisfy(\.isHexDigit) else {
+            throw Abort(.badRequest, reason: "Device token must be hex.")
+        }
+        await registry.setDeviceToken(token, for: player)
+        return .noContent
+    }
+
     v1.webSocket("sessions", ":id", "ws", shouldUpgrade: { req in
         let player = try await authenticatedPlayer(req, registry: registry)
         guard await (try room(req, rooms: rooms)).isMember(player) else { throw Abort(.forbidden) }
@@ -59,6 +70,8 @@ func routes(_ app: Application, services: LoungeServices) throws {
             try? await ws.close(code: .policyViolation)
             return
         }
+        // Ping every 15s. WebSocketKit closes the socket if that ping is still unanswered
+        // when the next one is due, so a dead client is already dropped.
         ws.pingInterval = .seconds(15)
         let sink = SocketSink(ws)
         let decoder = LiveCoding.decoder()

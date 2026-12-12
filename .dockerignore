@@ -1,0 +1,7 @@
+.git
+.github
+**/.build
+**/xcuserdata
+**/*.xcuserstate
+DerivedData
+Lounge
