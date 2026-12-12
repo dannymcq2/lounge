@@ -55,7 +55,7 @@ public struct CardView: View {
                     .font(.system(size: width * 0.28, weight: .bold, design: .rounded))
                     .minimumScaleFactor(0.7)
                     .lineLimit(1)
-                Text(shownColor?.displayTitle ?? "Wild")
+                Text(shownColor?.displayTitle ?? wildName(for: card.rank))
                     .font(.system(size: max(8, width * 0.14), weight: .semibold, design: .rounded))
                     .minimumScaleFactor(0.5)
                     .lineLimit(1)
@@ -88,11 +88,29 @@ public struct CardView: View {
         case .seven: return "7"
         case .eight: return "8"
         case .nine: return "9"
-        case .skip: return "⊘"
-        case .reverse: return "⇄"
-        case .drawTwo: return "+2"
+        case .skip, .wildSkip: return "⊘"
+        case .reverse, .wildReverse: return "⇄"
+        case .drawTwo, .wildDrawTwo: return "+2"
         case .wild: return "W"
-        case .wildDrawFour: return "+4"
+        case .wildDrawFour, .drawFour: return "+4"
+        case .skipEveryone: return "⊘⊘"
+        case .discardAll: return "ALL"
+        case .wildReverseDrawFour: return "⇄+4"
+        case .wildDrawSix: return "+6"
+        case .wildDrawTen: return "+10"
+        case .wildColorRoulette: return "?"
+        case .wildSwap: return "⇆"
+        }
+    }
+
+    private func wildName(for rank: UnoRank) -> String {
+        switch rank {
+        case .wildColorRoulette: return "Roulette"
+        case .wildSwap: return "Swap"
+        case .wildSkip: return "Skip"
+        case .wildReverse: return "Reverse"
+        case .wildDrawTwo: return "Draw 2"
+        default: return "Wild"
         }
     }
 }

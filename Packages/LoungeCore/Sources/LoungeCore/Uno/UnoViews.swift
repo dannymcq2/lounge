@@ -8,6 +8,7 @@ public struct UnoPublicPlayer: Codable, Sendable, Equatable {
     public var handCount: Int
     public var calledUno: Bool
     public var teamIndex: Int?
+    public var knockedOut: Bool
 }
 
 public struct UnoPublicView: Codable, Sendable, Equatable {
@@ -25,6 +26,9 @@ public struct UnoPublicView: Codable, Sendable, Equatable {
     public var isDrawing: Bool
     public var usesLauncher: Bool
     public var lastLaunch: UnoLaunch?
+    /// False for All Wild: no color to call or show.
+    public var usesColors: Bool
+    public var lastRoulette: UnoLaunch?
 }
 
 public struct UnoPrivateView: Codable, Sendable, Equatable {

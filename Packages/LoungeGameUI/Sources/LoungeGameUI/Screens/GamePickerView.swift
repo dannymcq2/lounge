@@ -58,7 +58,7 @@ public struct GamePickerView: View {
                         .padding(.top, 4)
                     }
 
-                    if model.selectedPreset != .attack {
+                    if ![.attack, .noMercy].contains(model.selectedPreset) {
                         Text("Draw mode")
                             .font(.headline)
                             .padding(.top, 6)

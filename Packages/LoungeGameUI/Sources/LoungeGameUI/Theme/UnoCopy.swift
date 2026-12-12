@@ -19,12 +19,12 @@ public extension UnoPreset {
         switch self {
         case .classic: return "Standard colors, skips, reverses, and wilds."
         case .flip: return "Light and dark sides with flipped rules mid-game."
-        case .noMercy: return "Stacking draws and brutal penalties."
+        case .noMercy: return "+6 and +10 cards, stack any draw, 7s and 0s swap. Reach 25 cards and you’re out."
         case .attack: return "Hit the launcher instead of drawing: 0 to 8 cards."
         case .teams: return "Partners sit opposite and see each other’s hands. Give one card per turn; both must go out."
         case .express: return "Small deck, 5-card hands, quick rounds."
         case .sevenO: return "Sevens swap hands; zeros rotate every hand."
-        case .allWild: return "Every card is wild; color calls every play."
+        case .allWild: return "Every card is wild: skips, reverses, draws, and hand swaps."
         case .custom: return "Host toggles stacking, Seven-O, and Jump-In."
         }
     }
@@ -51,8 +51,19 @@ public extension UnoCard {
         case .skip: rankName = "Skip"
         case .reverse: rankName = "Reverse"
         case .drawTwo: rankName = "Draw Two"
+        case .drawFour: rankName = "Draw Four"
+        case .skipEveryone: rankName = "Skip Everyone"
+        case .discardAll: rankName = "Discard All"
         case .wild: return "Wild"
         case .wildDrawFour: return "Wild Draw Four"
+        case .wildReverseDrawFour: return "Wild Reverse Draw Four"
+        case .wildDrawSix: return "Wild Draw Six"
+        case .wildDrawTen: return "Wild Draw Ten"
+        case .wildColorRoulette: return "Wild Color Roulette"
+        case .wildSkip: return "Wild Skip"
+        case .wildReverse: return "Wild Reverse"
+        case .wildDrawTwo: return "Wild Draw Two"
+        case .wildSwap: return "Wild Swap Hands"
         default: rankName = rank.rawValue.capitalized
         }
         return "\(color?.displayTitle ?? "") \(rankName)"

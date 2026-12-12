@@ -97,6 +97,7 @@ public struct UnoGameView: View {
                     wins: local?.trophies.totalWins ?? 0,
                     isActive: pub.currentPlayerId == player.playerId,
                     handCount: player.handCount,
+                    knockedOut: player.knockedOut,
                     compact: true,
                     isHost: model.isHost(player.playerId),
                     teamLabel: player.teamIndex.map { ["A", "B", "C"][$0 % 3] }
@@ -118,8 +119,8 @@ public struct UnoGameView: View {
                     .foregroundStyle(.secondary)
             }
             VStack(spacing: 6) {
-                CardView(card: pub.discardTop, width: pileCardWidth, wildColor: pub.currentColor)
-                if let color = pub.currentColor {
+                CardView(card: pub.discardTop, width: pileCardWidth, wildColor: pub.usesColors ? pub.currentColor : nil)
+                if pub.usesColors, let color = pub.currentColor {
                     HStack(spacing: 4) {
                         Circle().fill(color.swatch).frame(width: 10, height: 10)
                         Text(color.displayTitle)
@@ -259,7 +260,7 @@ public struct UnoGameView: View {
         if isGivingCard {
             isGivingCard = false
             model.applyUnoAction(.passCard(cardId: card.id))
-        } else if card.isWild {
+        } else if let state = model.unoState, UnoEngine.needsColor(card, in: state) {
             pendingWild = card
         } else if needsSwapTarget(card) {
             pendingSeven = card
@@ -278,8 +279,6 @@ public struct UnoGameView: View {
     }
 }
 
-/// Press and slide across the fan to lift the card under your finger; release to play it,
-/// or slide well off the hand to cancel. A quick tap plays the card directly.
 /// Attack: spins through counts, lands on the real one, then hands the turn on.
 private struct LauncherReveal: View {
     let count: Int
@@ -351,6 +350,8 @@ private struct LauncherReveal: View {
     }
 }
 
+/// Press and slide across the fan to lift the card under your finger; release to play it,
+/// or slide well off the hand to cancel. A quick tap plays the card directly.
 private struct HandFan: View {
     var cards: [UnoCard]
     var playable: Set<String>

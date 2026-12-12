@@ -248,9 +248,8 @@ final class RuleVariantTests: XCTestCase {
         XCTAssertTrue(s.teams.isEmpty)
     }
 
-    func testAllWildHiddenFromPicker() {
-        XCTAssertFalse(UnoPreset.selectable.contains(.allWild))
-        XCTAssertEqual(UnoPreset.selectable, [.classic, .flip, .noMercy, .attack, .teams, .sevenO, .express, .custom])
+    func testPickerListsEveryBuiltPreset() {
+        XCTAssertEqual(UnoPreset.selectable, [.classic, .flip, .noMercy, .attack, .teams, .sevenO, .express, .allWild, .custom])
     }
 
     func testJoinSeatsMemberAndHostTransfer() throws {

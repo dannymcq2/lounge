@@ -7,6 +7,7 @@ public struct SeatChip: View {
     public var wins: Int
     public var isActive: Bool
     public var handCount: Int?
+    public var knockedOut: Bool
     public var compact: Bool
     public var isHost: Bool
     public var teamLabel: String?
@@ -17,6 +18,7 @@ public struct SeatChip: View {
         wins: Int,
         isActive: Bool,
         handCount: Int? = nil,
+        knockedOut: Bool = false,
         compact: Bool = false,
         isHost: Bool = false,
         teamLabel: String? = nil
@@ -26,6 +28,7 @@ public struct SeatChip: View {
         self.wins = wins
         self.isActive = isActive
         self.handCount = handCount
+        self.knockedOut = knockedOut
         self.compact = compact
         self.isHost = isHost
         self.teamLabel = teamLabel
@@ -59,7 +62,13 @@ public struct SeatChip: View {
             }
             HStack(spacing: 6) {
                 TrophyBadge(wins: wins, compact: true)
-                if let handCount {
+                if knockedOut {
+                    Text("Knocked out")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.red)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                } else if let handCount {
                     Text(handCount == 0 ? "Out" : handCount == 1 ? "1 card" : "\(handCount) cards")
                         .font(.caption2.monospacedDigit())
                         .foregroundStyle(.secondary)
@@ -70,6 +79,7 @@ public struct SeatChip: View {
         }
         .padding(compact ? 8 : 10)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .opacity(knockedOut ? 0.55 : 1)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(.ultraThinMaterial)

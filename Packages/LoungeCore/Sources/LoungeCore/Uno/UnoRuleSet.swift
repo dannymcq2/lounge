@@ -14,7 +14,9 @@ public enum UnoDeckKind: String, Codable, Sendable {
     case standard
     /// 56 cards with a higher share of action cards.
     case express
-    /// Every card is a plain wild. Hidden until wild action cards exist.
+    /// 168 cards with heavy draws, skip everyone, discard all, and color roulette.
+    case noMercy
+    /// Every card is wild (plain, skip, reverse, draw 2, draw 4, swap); colors don't matter.
     case allWild
 }
 
@@ -26,13 +28,12 @@ public enum UnoPreset: String, Codable, Sendable, CaseIterable {
     case teams
     case sevenO
     case express
-    /// Not selectable until wild action cards (skip, draw 2, reverse, forced swap) exist.
     case allWild
     case custom
 
     /// Presets offered in the game picker.
     public static var selectable: [UnoPreset] {
-        [.classic, .flip, .noMercy, .attack, .teams, .sevenO, .express, .custom]
+        [.classic, .flip, .noMercy, .attack, .teams, .sevenO, .express, .allWild, .custom]
     }
 }
 
@@ -53,6 +54,10 @@ public struct UnoRuleSet: Codable, Sendable, Equatable {
     public var teamPlay: Bool
     /// Drawing fires the launcher instead: a random 0–8 cards, then the turn ends. Overrides `drawMode`.
     public var launcher: Bool
+    /// Any draw card stacks on a pending draw if it draws at least as many as the card on top.
+    public var allowStackAnyDraw: Bool
+    /// A player reaching this many cards is knocked out (their hand goes under the draw pile).
+    public var mercyLimit: Int?
 
     public init(
         preset: UnoPreset = .classic,
@@ -65,7 +70,9 @@ public struct UnoRuleSet: Codable, Sendable, Equatable {
         sevenO: Bool = false,
         jumpIn: Bool = false,
         teamPlay: Bool = false,
-        launcher: Bool = false
+        launcher: Bool = false,
+        allowStackAnyDraw: Bool = false,
+        mercyLimit: Int? = nil
     ) {
         self.preset = preset
         self.drawMode = drawMode
@@ -78,11 +85,16 @@ public struct UnoRuleSet: Codable, Sendable, Equatable {
         self.jumpIn = jumpIn
         self.teamPlay = teamPlay
         self.launcher = launcher
+        self.allowStackAnyDraw = allowStackAnyDraw
+        self.mercyLimit = mercyLimit
     }
 
     public var allowsStacking: Bool {
-        allowStackDrawTwo || allowStackWildDrawFour
+        allowStackDrawTwo || allowStackWildDrawFour || allowStackAnyDraw
     }
+
+    /// All Wild has no colors, so wilds never ask for one.
+    public var usesColors: Bool { deck != .allWild }
 
     public static func preset(_ kind: UnoPreset, drawMode: UnoDrawMode = .drawOne) -> UnoRuleSet {
         switch kind {
@@ -93,9 +105,11 @@ public struct UnoRuleSet: Codable, Sendable, Equatable {
         case .noMercy:
             return UnoRuleSet(
                 preset: .noMercy,
-                drawMode: drawMode,
-                allowStackDrawTwo: true,
-                allowStackWildDrawFour: true
+                drawMode: .drawUntilMatchPlay,
+                deck: .noMercy,
+                sevenO: true,
+                allowStackAnyDraw: true,
+                mercyLimit: 25
             )
         case .attack:
             return UnoRuleSet(preset: .attack, drawMode: drawMode, launcher: true)
