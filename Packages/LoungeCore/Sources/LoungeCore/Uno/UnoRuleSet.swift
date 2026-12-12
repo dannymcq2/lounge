@@ -9,6 +9,15 @@ public enum UnoDrawMode: String, Codable, Sendable, CaseIterable {
     case drawUntilMatchOptional
 }
 
+public enum UnoDeckKind: String, Codable, Sendable {
+    /// 108 cards.
+    case standard
+    /// 56 cards with a higher share of action cards.
+    case express
+    /// Every card is a plain wild. Hidden until wild action cards exist.
+    case allWild
+}
+
 public enum UnoPreset: String, Codable, Sendable, CaseIterable {
     case classic
     case flip
@@ -16,13 +25,14 @@ public enum UnoPreset: String, Codable, Sendable, CaseIterable {
     case attack
     case teams
     case sevenO
+    case express
     /// Not selectable until wild action cards (skip, draw 2, reverse, forced swap) exist.
     case allWild
     case custom
 
     /// Presets offered in the game picker.
     public static var selectable: [UnoPreset] {
-        [.classic, .flip, .noMercy, .attack, .teams, .sevenO, .custom]
+        [.classic, .flip, .noMercy, .attack, .teams, .sevenO, .express, .custom]
     }
 }
 
@@ -33,13 +43,16 @@ public struct UnoRuleSet: Codable, Sendable, Equatable {
     public var allowStackDrawTwo: Bool
     public var allowStackWildDrawFour: Bool
     public var forcePlayAfterDraw: Bool
-    public var allWildDeck: Bool
+    public var deck: UnoDeckKind
     /// Playing a 7 swaps hands with a chosen player; playing a 0 passes every hand along the direction of play.
     public var sevenO: Bool
     /// A player holding a card identical (color and rank) to the top discard may play it out of turn.
     public var jumpIn: Bool
-    /// Partners sit opposite each other (4 or 6 players); a partner going out wins for the team.
+    /// Partners sit opposite each other (4 or 6 players). Both partners must go out to win,
+    /// and each turn a player may pass one card to their partner.
     public var teamPlay: Bool
+    /// Drawing fires the launcher instead: a random 0–8 cards, then the turn ends. Overrides `drawMode`.
+    public var launcher: Bool
 
     public init(
         preset: UnoPreset = .classic,
@@ -48,10 +61,11 @@ public struct UnoRuleSet: Codable, Sendable, Equatable {
         allowStackDrawTwo: Bool = false,
         allowStackWildDrawFour: Bool = false,
         forcePlayAfterDraw: Bool = false,
-        allWildDeck: Bool = false,
+        deck: UnoDeckKind = .standard,
         sevenO: Bool = false,
         jumpIn: Bool = false,
-        teamPlay: Bool = false
+        teamPlay: Bool = false,
+        launcher: Bool = false
     ) {
         self.preset = preset
         self.drawMode = drawMode
@@ -59,10 +73,11 @@ public struct UnoRuleSet: Codable, Sendable, Equatable {
         self.allowStackDrawTwo = allowStackDrawTwo
         self.allowStackWildDrawFour = allowStackWildDrawFour
         self.forcePlayAfterDraw = forcePlayAfterDraw
-        self.allWildDeck = allWildDeck
+        self.deck = deck
         self.sevenO = sevenO
         self.jumpIn = jumpIn
         self.teamPlay = teamPlay
+        self.launcher = launcher
     }
 
     public var allowsStacking: Bool {
@@ -83,13 +98,15 @@ public struct UnoRuleSet: Codable, Sendable, Equatable {
                 allowStackWildDrawFour: true
             )
         case .attack:
-            return UnoRuleSet(preset: .attack, drawMode: .drawUntilMatchOptional)
+            return UnoRuleSet(preset: .attack, drawMode: drawMode, launcher: true)
         case .teams:
             return UnoRuleSet(preset: .teams, drawMode: drawMode, teamPlay: true)
         case .sevenO:
             return UnoRuleSet(preset: .sevenO, drawMode: drawMode, sevenO: true)
+        case .express:
+            return UnoRuleSet(preset: .express, drawMode: drawMode, startingHandSize: 5, deck: .express)
         case .allWild:
-            return UnoRuleSet(preset: .allWild, drawMode: drawMode, allWildDeck: true)
+            return UnoRuleSet(preset: .allWild, drawMode: drawMode, deck: .allWild)
         case .custom:
             return UnoRuleSet(preset: .custom, drawMode: drawMode)
         }

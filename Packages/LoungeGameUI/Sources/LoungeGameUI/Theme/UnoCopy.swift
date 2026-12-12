@@ -10,6 +10,7 @@ public extension UnoPreset {
         case .teams: return "Teams"
         case .sevenO: return "Seven-O"
         case .allWild: return "All Wild"
+        case .express: return "Express"
         case .custom: return "Custom"
         }
     }
@@ -19,8 +20,9 @@ public extension UnoPreset {
         case .classic: return "Standard colors, skips, reverses, and wilds."
         case .flip: return "Light and dark sides with flipped rules mid-game."
         case .noMercy: return "Stacking draws and brutal penalties."
-        case .attack: return "Keep drawing until you find a play — party chaos."
-        case .teams: return "Partners sit opposite; one going out wins for both."
+        case .attack: return "Hit the launcher instead of drawing: 0 to 8 cards."
+        case .teams: return "Partners sit opposite and see each other’s hands. Give one card per turn; both must go out."
+        case .express: return "Small deck, 5-card hands, quick rounds."
         case .sevenO: return "Sevens swap hands; zeros rotate every hand."
         case .allWild: return "Every card is wild; color calls every play."
         case .custom: return "Host toggles stacking, Seven-O, and Jump-In."
