@@ -2,13 +2,15 @@ name: LoungeCore Linux
 
 on:
   push:
-    branches: [main, m2-local-ui, 'm*']
+    branches: [main, 'm*', 'ui-*']
     paths:
       - 'Packages/LoungeCore/**'
+      - 'Packages/LoungeGameUI/**'
       - '.github/workflows/loungecore-linux.yml'
   pull_request:
     paths:
       - 'Packages/LoungeCore/**'
+      - 'Packages/LoungeGameUI/**'
       - '.github/workflows/loungecore-linux.yml'
 
 jobs:

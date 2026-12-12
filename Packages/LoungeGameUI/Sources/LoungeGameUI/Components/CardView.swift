@@ -12,7 +12,7 @@ public struct CardView: View {
         self.width = width
     }
 
-    private var height: CGFloat { width * 1.45 }
+    private var height: CGFloat { width * 1.5 }
 
     public var body: some View {
         ZStack {
@@ -23,19 +23,21 @@ public struct CardView: View {
                     .font(.caption.weight(.bold))
                     .foregroundStyle(.white.opacity(0.85))
             } else if let card {
-                VStack(spacing: 4) {
+                VStack(spacing: 2) {
                     Text(label(for: card.rank))
-                        .font(.headline.weight(.bold))
-                    if let c = card.color {
-                        Text(c.rawValue.capitalized)
-                            .font(.caption2)
-                    } else {
-                        Text("Wild")
-                            .font(.caption2)
-                    }
+                        .font(.system(size: width * 0.28, weight: .bold, design: .rounded))
+                        .minimumScaleFactor(0.7)
+                        .lineLimit(1)
+                    Text(subtitle(for: card))
+                        .font(.system(size: max(8, width * 0.14), weight: .semibold, design: .rounded))
+                        .minimumScaleFactor(0.5)
+                        .lineLimit(1)
+                        .allowsTightening(true)
                 }
-                .foregroundStyle(.white)
-                .padding(6)
+                .foregroundStyle(card.color == .yellow ? Color(red: 0.18, green: 0.14, blue: 0.05) : .white)
+                .padding(.horizontal, 4)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .frame(width: width, height: height)
@@ -44,6 +46,13 @@ public struct CardView: View {
                 .strokeBorder(.white.opacity(0.25), lineWidth: 1)
         }
         .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
+    }
+
+    private func subtitle(for card: UnoCard) -> String {
+        if let c = card.color {
+            return c.rawValue.capitalized
+        }
+        return "Wild"
     }
 
     private func color(for card: UnoCard?) -> Color {

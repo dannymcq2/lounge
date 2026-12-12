@@ -25,12 +25,13 @@ public struct VoteLobbyView: View {
                     }
                 } label: {
                     HStack {
-                        VStack(alignment: .leading) {
+                        VStack(alignment: .leading, spacing: 4) {
                             Text(title(for: game, index: index))
                                 .font(.headline)
-                            Text(blurb(for: game))
+                            Text(blurb(for: game, index: index))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.leading)
                         }
                         Spacer()
                         Text("\(count)")
@@ -48,7 +49,6 @@ public struct VoteLobbyView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
 
-            // Auto-cast mock votes once so the lobby feels alive in local mode.
             Button("Have mocks vote") {
                 for player in model.players where !player.isHuman {
                     let pick = model.voteOptions.randomElement() ?? .uno
@@ -62,7 +62,6 @@ public struct VoteLobbyView: View {
         }
         .padding(20)
         .onAppear {
-            // Light-touch: cast mock votes after a beat if none yet.
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
                 guard model.phase == .voting, model.votes.isEmpty else { return }
                 for player in model.players where !player.isHuman {
@@ -74,15 +73,33 @@ public struct VoteLobbyView: View {
 
     private func title(for game: GameID, index: Int) -> String {
         switch game {
-        case .uno: return index == 0 ? "Uno Classic table" : "Uno Party table"
-        default: return game.rawValue.capitalized
+        case .uno:
+            return index == 0 ? "Uno Classic" : "Uno No Mercy"
+        case .holdem:
+            return "Texas Hold’em"
+        case .battleship:
+            return "Battleship"
+        case .darts:
+            return "Darts"
+        case .pool:
+            return "Pool"
         }
     }
 
-    private func blurb(for game: GameID) -> String {
+    private func blurb(for game: GameID, index: Int) -> String {
         switch game {
-        case .uno: return "Cards, skips, wilds — more depth than GamePigeon."
-        default: return "Coming soon"
+        case .uno:
+            return index == 0
+                ? "Standard rules, steady pace — skips, reverses, and wilds."
+                : "Stacking draws and harsh penalties for a louder table."
+        case .holdem:
+            return "Play-money poker with private hole cards."
+        case .battleship:
+            return "Secret fleets and turn-based shots."
+        case .darts:
+            return "Flick throws with fair scoring."
+        case .pool:
+            return "Turn-based 8-ball with shared physics results."
         }
     }
 }

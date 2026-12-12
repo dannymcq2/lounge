@@ -22,22 +22,40 @@ public struct GamePickerView: View {
                     blurb: "Classic colors, skips, reverses, and wilds with customizable draw rules."
                 )
 
-                Group {
+                VStack(alignment: .leading, spacing: 10) {
                     Text("Preset")
                         .font(.headline)
-                    Picker("Preset", selection: $model.selectedPreset) {
-                        ForEach(UnoPreset.allCases, id: \.self) { preset in
-                            Text(preset.rawValue.capitalized).tag(preset)
+                    ForEach(UnoPreset.allCases, id: \.self) { preset in
+                        Button {
+                            model.selectedPreset = preset
+                        } label: {
+                            HStack(alignment: .top, spacing: 10) {
+                                Image(systemName: model.selectedPreset == preset ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(model.selectedPreset == preset ? SeatMarker.teal.color : .secondary)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(preset.displayTitle)
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(.primary)
+                                    Text(preset.displayDescription)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .multilineTextAlignment(.leading)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(10)
+                            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
+                        .buttonStyle(.plain)
                     }
-                    .pickerStyle(.menu)
 
                     Text("Draw mode")
                         .font(.headline)
+                        .padding(.top, 6)
                     Picker("Draw mode", selection: $model.selectedDrawMode) {
-                        Text("Draw 1").tag(UnoDrawMode.drawOne)
-                        Text("Draw until match, play").tag(UnoDrawMode.drawUntilMatchPlay)
-                        Text("Draw until match, optional").tag(UnoDrawMode.drawUntilMatchOptional)
+                        ForEach(UnoDrawMode.allCases, id: \.self) { mode in
+                            Text(mode.displayTitle).tag(mode)
+                        }
                     }
                     .pickerStyle(.menu)
                 }
