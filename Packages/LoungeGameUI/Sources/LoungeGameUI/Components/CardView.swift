@@ -4,10 +4,10 @@ import LoungeCore
 public extension UnoColor {
     var swatch: Color {
         switch self {
-        case .red: return Color(red: 0.85, green: 0.22, blue: 0.20)
-        case .yellow: return Color(red: 0.90, green: 0.72, blue: 0.15)
-        case .green: return Color(red: 0.20, green: 0.62, blue: 0.35)
-        case .blue: return Color(red: 0.20, green: 0.42, blue: 0.85)
+        case .red: return Color(hex: 0xE8605A)
+        case .yellow: return Color(hex: 0xF2C04A)
+        case .green: return Color(hex: 0x45B183)
+        case .blue: return Color(hex: 0x4D7FDB)
         }
     }
 }
@@ -43,13 +43,19 @@ public struct CardView: View {
             }
         }
         .frame(width: width, height: height)
-        .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
+        .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
     }
 
     private func face(_ card: UnoCard) -> some View {
         ZStack {
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .fill(shownColor?.swatch ?? Color(red: 0.15, green: 0.15, blue: 0.18))
+                .fill(shownColor?.swatch ?? Color(hex: 0x262B33))
+            // Soft top-light so faces read as objects, not flat tiles.
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .fill(LinearGradient(colors: [.white.opacity(0.22), .clear], startPoint: .top, endPoint: .center))
+            if shownColor == nil {
+                WildRing(width: width)
+            }
             VStack(spacing: 2) {
                 Text(label(for: card.rank))
                     .font(.system(size: width * 0.28, weight: .bold, design: .rounded))
@@ -69,10 +75,10 @@ public struct CardView: View {
                 .padding(.top, width * 0.06)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .foregroundStyle(shownColor == .yellow ? Color(red: 0.18, green: 0.14, blue: 0.05) : .white)
+        .foregroundStyle(shownColor == .yellow ? Color(hex: 0x3A2E0C) : .white)
         .overlay {
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .strokeBorder(.white.opacity(0.25), lineWidth: 1)
+                .strokeBorder(.white.opacity(0.35), lineWidth: 1)
         }
     }
 
@@ -97,7 +103,22 @@ public struct CardView: View {
     }
 }
 
-/// Classic back: white rim, black field, tilted red oval with the four suit colors.
+/// Unchosen wild: a faint ring of the four colors behind the label.
+private struct WildRing: View {
+    var width: CGFloat
+
+    var body: some View {
+        Circle()
+            .strokeBorder(
+                AngularGradient(colors: UnoColor.allCases.map(\.swatch) + [UnoColor.red.swatch], center: .center),
+                lineWidth: width * 0.06
+            )
+            .frame(width: width * 0.7, height: width * 0.7)
+            .opacity(0.9)
+    }
+}
+
+/// Calm back: deep ink field, hairline inset, four soft color dots in a rounded square.
 struct CardBack: View {
     var width: CGFloat
     var cornerRadius: CGFloat
@@ -105,22 +126,28 @@ struct CardBack: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .fill(.white)
-            RoundedRectangle(cornerRadius: cornerRadius * 0.75, style: .continuous)
-                .fill(Color(red: 0.08, green: 0.08, blue: 0.10))
-                .padding(width * 0.06)
-            Ellipse()
-                .fill(UnoColor.red.swatch)
-                .frame(width: width * 0.62, height: width * 1.05)
-                .rotationEffect(.degrees(28))
-            HStack(spacing: width * 0.03) {
-                ForEach(UnoColor.allCases, id: \.self) { color in
-                    Circle()
-                        .fill(color == .red ? .white : color.swatch)
-                        .frame(width: width * 0.1, height: width * 0.1)
+                .fill(LinearGradient(colors: [Color(hex: 0x2E3742), Color(hex: 0x1C222A)], startPoint: .top, endPoint: .bottom))
+            RoundedRectangle(cornerRadius: cornerRadius * 0.7, style: .continuous)
+                .strokeBorder(.white.opacity(0.12), lineWidth: 1)
+                .padding(width * 0.07)
+            RoundedRectangle(cornerRadius: width * 0.1, style: .continuous)
+                .fill(.white.opacity(0.06))
+                .frame(width: width * 0.42, height: width * 0.42)
+            let dot = width * 0.1
+            VStack(spacing: dot * 0.5) {
+                HStack(spacing: dot * 0.5) {
+                    Circle().fill(UnoColor.red.swatch).frame(width: dot, height: dot)
+                    Circle().fill(UnoColor.yellow.swatch).frame(width: dot, height: dot)
+                }
+                HStack(spacing: dot * 0.5) {
+                    Circle().fill(UnoColor.blue.swatch).frame(width: dot, height: dot)
+                    Circle().fill(UnoColor.green.swatch).frame(width: dot, height: dot)
                 }
             }
-            .rotationEffect(.degrees(-28))
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .strokeBorder(.white.opacity(0.18), lineWidth: 1)
         }
         .accessibilityLabel("Draw pile")
     }

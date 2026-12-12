@@ -32,51 +32,94 @@ public struct SeatChip: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 4 : 6) {
+        Group {
+            if compact {
+                compactBody
+            } else {
+                fullBody
+            }
+        }
+        .animation(Lounge.Motion.gentle, value: isActive)
+    }
+
+    /// Table seat: name on top, counts below. Active seat gets an accent ring.
+    private var compactBody: some View {
+        VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Circle()
-                    .fill(marker.color)
-                    .frame(width: compact ? 8 : 10, height: compact ? 8 : 10)
+                MarkerDot(marker.color, size: 8)
                 Text(name)
-                    .font(compact ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
+                    .font(Lounge.Typeface.caption.weight(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
-                if isHost {
-                    Image(systemName: "crown.fill")
-                        .font(.caption2)
-                        .foregroundStyle(SeatMarker.gold.color)
-                        .accessibilityLabel("Host")
-                }
+                if isHost { hostMark }
                 Spacer(minLength: 0)
-                if let teamLabel {
-                    Text(teamLabel)
-                        .font(.caption2.weight(.bold))
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
-                        .background(.secondary.opacity(0.25), in: Capsule())
-                        .accessibilityLabel("Team \(teamLabel)")
-                }
+                if let teamLabel { team(teamLabel) }
             }
             HStack(spacing: 6) {
                 TrophyBadge(wins: wins, compact: true)
                 if let handCount {
-                    Text("\(handCount) cards")
-                        .font(.caption2.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                    HStack(spacing: 3) {
+                        Image(systemName: "rectangle.portrait.fill")
+                            .font(.system(size: 8))
+                        Text("\(handCount)")
+                            .monospacedDigit()
+                    }
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("\(handCount) cards")
                 }
             }
         }
-        .padding(compact ? 8 : 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(isActive ? marker.color.opacity(0.9) : .clear, lineWidth: 2)
+        .loungeSurface(radius: Lounge.Radius.sm, padding: 10, highlighted: isActive)
+        .scaleEffect(isActive ? 1.02 : 1)
+    }
+
+    /// Lobby row: generous, single line.
+    private var fullBody: some View {
+        HStack(spacing: Lounge.Space.sm) {
+            ZStack {
+                Circle().fill(marker.color.opacity(0.2))
+                Text(String(name.prefix(1)).uppercased())
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .foregroundStyle(marker.color)
+            }
+            .frame(width: 36, height: 36)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(name)
+                        .font(Lounge.Typeface.headline)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                    if isHost { hostMark }
                 }
-        )
+                if isActive {
+                    Text("You")
+                        .font(Lounge.Typeface.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 0)
+            if let teamLabel { team(teamLabel) }
+            TrophyBadge(wins: wins, compact: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .loungeSurface(padding: Lounge.Space.sm)
+    }
+
+    private var hostMark: some View {
+        Image(systemName: "crown.fill")
+            .font(.system(size: 9, weight: .semibold))
+            .foregroundStyle(SeatMarker.gold.color)
+            .accessibilityLabel("Host")
+    }
+
+    private func team(_ label: String) -> some View {
+        Text(label)
+            .font(.system(size: 10, weight: .bold, design: .rounded))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Color.primary.opacity(0.08), in: Capsule())
+            .accessibilityLabel("Team \(label)")
     }
 }

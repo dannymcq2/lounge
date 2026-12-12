@@ -15,62 +15,71 @@ public struct ResultsView: View {
     }
 
     public var body: some View {
-        VStack(spacing: 18) {
-            Text(winners.isEmpty ? "Game ended" : "Match over")
-                .font(.title.weight(.bold))
-            if let winner = winners.first {
-                Circle().fill(winner.marker.color).frame(width: 56, height: 56)
-                Text(winner.displayName)
-                    .font(.title2.weight(.semibold))
-                Text(winners.count > 1 ? "and partners win" : "wins")
-                    .foregroundStyle(.secondary)
-                TrophyBadge(wins: winner.trophies.totalWins)
-            } else {
-                Text("The host ended the match.")
-                    .foregroundStyle(.secondary)
-            }
-
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(model.players) { player in
-                    HStack {
-                        Circle().fill(player.marker.color).frame(width: 10, height: 10)
-                        Text(player.displayName)
-                        Spacer()
-                        TrophyBadge(wins: player.trophies.totalWins, compact: true)
+        ScrollView {
+            VStack(spacing: Lounge.Space.lg) {
+                VStack(spacing: Lounge.Space.sm) {
+                    SectionLabel(winners.isEmpty ? "Game ended" : "Match over")
+                    if let winner = winners.first {
+                        Text(String(winner.displayName.prefix(1)).uppercased())
+                            .font(.system(size: 30, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+                            .frame(width: 72, height: 72)
+                            .background(Circle().fill(winner.marker.color))
+                            .background(Circle().fill(winner.marker.color.opacity(0.2)).padding(-14))
+                            .padding(.vertical, Lounge.Space.sm)
+                            .accessibilityHidden(true)
+                        Text(winner.displayName)
+                            .font(Lounge.Typeface.display)
+                        Text(winners.count > 1 ? "and partners win" : "wins the round")
+                            .font(Lounge.Typeface.callout)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("No winner this time")
+                            .font(Lounge.Typeface.title)
+                        Text("The host ended the match.")
+                            .font(Lounge.Typeface.callout)
+                            .foregroundStyle(.secondary)
                     }
                 }
-            }
-            .padding()
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .padding(.top, Lounge.Space.xl)
 
-            if !winners.isEmpty {
-                Button {
-                    model.playAgain()
-                } label: {
-                    Text("Play again")
-                        .frame(maxWidth: .infinity)
+                VStack(alignment: .leading, spacing: Lounge.Space.sm) {
+                    SectionLabel("Standings")
+                    VStack(spacing: 0) {
+                        ForEach(Array(model.players.enumerated()), id: \.element.id) { index, player in
+                            if index > 0 { Divider().opacity(0.5) }
+                            HStack(spacing: Lounge.Space.sm) {
+                                MarkerDot(player.marker.color)
+                                Text(player.displayName)
+                                    .font(Lounge.Typeface.body.weight(.medium))
+                                Spacer()
+                                TrophyBadge(wins: player.trophies.totalWins, compact: true)
+                            }
+                            .padding(.vertical, Lounge.Space.sm)
+                        }
+                    }
+                    .padding(.horizontal, Lounge.Space.md)
+                    .loungeSurface(padding: 0)
                 }
-                .buttonStyle(.borderedProminent)
-            }
 
-            Button {
-                model.openGamePicker()
-            } label: {
-                Text("Change game")
-                    .frame(maxWidth: .infinity)
+                VStack(spacing: Lounge.Space.sm) {
+                    if !winners.isEmpty {
+                        Button("Play again") { model.playAgain() }
+                            .buttonStyle(.loungePrimary)
+                    }
+                    HStack(spacing: Lounge.Space.sm) {
+                        Button("Change game") { model.openGamePicker() }
+                            .buttonStyle(.loungeSecondary)
+                        Button("Vote") { model.startVote() }
+                            .buttonStyle(.loungeSecondary)
+                    }
+                    Button("Back to lobby") { model.backToLobby() }
+                        .buttonStyle(.loungeGhost)
+                }
             }
-            .buttonStyle(.bordered)
-
-            Button {
-                model.startVote()
-            } label: {
-                Text("Vote now")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.bordered)
-
-            Button("Back to lobby") { model.backToLobby() }
+            .padding(.horizontal, Lounge.Space.lg)
+            .padding(.bottom, Lounge.Space.lg)
         }
-        .padding(20)
+        .scrollIndicators(.hidden)
     }
 }

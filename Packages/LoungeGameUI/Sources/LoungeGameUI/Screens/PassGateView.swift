@@ -16,34 +16,42 @@ public struct PassGateView: View {
     }
 
     public var body: some View {
-        VStack(spacing: 24) {
+        VStack(spacing: Lounge.Space.lg) {
             Spacer()
-            Circle()
-                .fill(player?.marker.color ?? .gray)
-                .frame(width: 72, height: 72)
-            Text("Pass the phone to")
-                .font(.title3)
-                .foregroundStyle(.secondary)
-            Text(player?.displayName ?? "Next player")
-                .font(.largeTitle.weight(.bold))
-            if let player {
-                TrophyBadge(wins: player.trophies.totalWins)
+            ZStack {
+                Circle()
+                    .fill((player?.marker.color ?? .gray).opacity(0.18))
+                    .frame(width: 132, height: 132)
+                Circle()
+                    .fill((player?.marker.color ?? .gray).opacity(0.3))
+                    .frame(width: 100, height: 100)
+                Text(String((player?.displayName ?? "?").prefix(1)).uppercased())
+                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .frame(width: 76, height: 76)
+                    .background(Circle().fill(player?.marker.color ?? .gray))
+            }
+            .accessibilityHidden(true)
+            VStack(spacing: Lounge.Space.xs) {
+                Text("Pass the phone to")
+                    .font(Lounge.Typeface.callout)
+                    .foregroundStyle(.secondary)
+                Text(player?.displayName ?? "Next player")
+                    .font(Lounge.Typeface.display)
+                if let player {
+                    TrophyBadge(wins: player.trophies.totalWins)
+                        .padding(.top, Lounge.Space.xxs)
+                }
             }
             Text("Hands stay hidden until you tap Ready.")
-                .font(.subheadline)
+                .font(Lounge.Typeface.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal)
-            Button {
-                model.confirmPassGate(for: playerId)
-            } label: {
-                Text("Ready — show my hand")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .padding(.horizontal, 24)
             Spacer()
+            Button("I'm ready") { model.confirmPassGate(for: playerId) }
+                .buttonStyle(.loungePrimary)
         }
-        .padding()
+        .padding(.horizontal, Lounge.Space.lg)
+        .padding(.bottom, Lounge.Space.lg)
     }
 }

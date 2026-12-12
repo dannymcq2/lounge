@@ -10,100 +10,141 @@ public struct GamePickerView: View {
 
     public var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Choose a game")
-                    .font(.title2.weight(.bold))
-                Text("Uno is available now. More games coming soon.")
-                    .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: Lounge.Space.xl) {
+                BackLink("Lobby") { model.backToLobby() }
+
+                ScreenHeader("Choose a game", subtitle: "Uno is ready now. More games are on the way.")
 
                 gameCard(
                     id: .uno,
                     title: "Uno-style cards",
-                    blurb: "Classic colors, skips, reverses, and wilds with customizable draw rules."
+                    blurb: "Classic colors, skips, reverses and wilds, with house rules you pick."
                 )
 
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Preset")
-                        .font(.headline)
-                    ForEach(UnoPreset.selectable, id: \.self) { preset in
-                        Button {
-                            model.selectedPreset = preset
-                        } label: {
-                            HStack(alignment: .top, spacing: 10) {
-                                Image(systemName: model.selectedPreset == preset ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(model.selectedPreset == preset ? SeatMarker.teal.color : .secondary)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(preset.displayTitle)
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(.primary)
-                                    Text(preset.displayDescription)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .multilineTextAlignment(.leading)
-                                }
-                                Spacer(minLength: 0)
-                            }
-                            .padding(10)
-                            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                VStack(alignment: .leading, spacing: Lounge.Space.sm) {
+                    SectionLabel("Preset")
+                    VStack(spacing: Lounge.Space.xs) {
+                        ForEach(UnoPreset.selectable, id: \.self) { preset in
+                            presetRow(preset)
                         }
-                        .buttonStyle(.plain)
                     }
 
                     if model.selectedPreset == .custom {
-                        VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: Lounge.Space.sm) {
                             Toggle("Stacking", isOn: $model.customStacking)
+                            Divider().opacity(0.5)
                             Toggle("Seven-O", isOn: $model.customSevenO)
+                            Divider().opacity(0.5)
                             Toggle("Jump-In", isOn: $model.customJumpIn)
                         }
-                        .padding(.top, 4)
+                        .font(Lounge.Typeface.callout)
+                        .loungeSurface()
+                        .transition(.opacity.combined(with: .move(edge: .top)))
                     }
+                }
+                .animation(Lounge.Motion.gentle, value: model.selectedPreset)
 
-                    Text("Draw mode")
-                        .font(.headline)
-                        .padding(.top, 6)
-                    Picker("Draw mode", selection: $model.selectedDrawMode) {
-                        ForEach(UnoDrawMode.allCases, id: \.self) { mode in
-                            Text(mode.displayTitle).tag(mode)
+                VStack(alignment: .leading, spacing: Lounge.Space.sm) {
+                    SectionLabel("Draw mode")
+                    HStack {
+                        Text("When you can't play")
+                            .font(Lounge.Typeface.callout)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Picker("Draw mode", selection: $model.selectedDrawMode) {
+                            ForEach(UnoDrawMode.allCases, id: \.self) { mode in
+                                Text(mode.displayTitle).tag(mode)
+                            }
                         }
+                        .pickerStyle(.menu)
+                        .labelsHidden()
                     }
-                    .pickerStyle(.menu)
+                    .loungeSurface(padding: Lounge.Space.sm)
                 }
 
-                Button {
-                    model.beginMatch(game: .uno)
-                } label: {
-                    Text("Start match")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-
-                Button("Back") { model.backToLobby() }
+                Button("Start match") { model.beginMatch(game: .uno) }
+                    .buttonStyle(.loungePrimary)
             }
-            .padding(20)
+            .padding(.horizontal, Lounge.Space.lg)
+            .padding(.vertical, Lounge.Space.md)
         }
+        .scrollIndicators(.hidden)
+    }
+
+    private func presetRow(_ preset: UnoPreset) -> some View {
+        let selected = model.selectedPreset == preset
+        return Button {
+            model.selectedPreset = preset
+        } label: {
+            HStack(alignment: .center, spacing: Lounge.Space.sm) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(preset.displayTitle)
+                        .font(Lounge.Typeface.headline)
+                        .foregroundStyle(.primary)
+                    Text(preset.displayDescription)
+                        .font(Lounge.Typeface.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+                SelectionMark(selected: selected)
+            }
+            .contentShape(Rectangle())
+            .loungeSurface(padding: Lounge.Space.md, highlighted: selected)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func gameCard(id: GameID, title: String, blurb: String) -> some View {
-        Button {
+        let selected = model.selectedGame == id
+        return Button {
             model.selectedGame = id
         } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text(title).font(.headline)
-                    Spacer()
-                    if model.selectedGame == id {
-                        Image(systemName: "checkmark.circle.fill")
-                    }
+            HStack(spacing: Lounge.Space.md) {
+                HStack(spacing: -14) {
+                    CardView(card: UnoCard(id: "pk-r", color: .green, rank: .seven), width: 34)
+                        .rotationEffect(.degrees(-10))
+                    CardView(card: UnoCard(id: "pk-w", color: nil, rank: .wild), width: 34)
+                        .rotationEffect(.degrees(8))
                 }
-                Text(blurb)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.leading)
+                .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(Lounge.Typeface.headline)
+                    Text(blurb)
+                        .font(Lounge.Typeface.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+                SelectionMark(selected: selected)
             }
-            .padding()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(Rectangle())
+            .loungeSurface(radius: Lounge.Radius.lg, padding: Lounge.Space.md, highlighted: selected)
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Quiet top-left back affordance used on pushed-style screens.
+struct BackLink: View {
+    var title: String
+    var action: () -> Void
+
+    init(_ title: String, action: @escaping () -> Void) {
+        self.title = title
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 13, weight: .bold))
+                Text(title)
+            }
+        }
+        .buttonStyle(.loungeGhost)
+        .padding(.leading, -Lounge.Space.md)
     }
 }

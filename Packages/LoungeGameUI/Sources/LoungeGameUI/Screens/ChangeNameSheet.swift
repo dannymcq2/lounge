@@ -35,10 +35,11 @@ public struct ChangeNameSheet: View {
                     if let nameError = model.nameError {
                         Text(nameError)
                             .font(.footnote)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Lounge.Palette.danger)
                     }
                 }
             }
+            .font(Lounge.Typeface.body)
             .navigationTitle("Change name")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -58,5 +59,8 @@ public struct ChangeNameSheet: View {
                 nameFocused = true
             }
         }
+        .fontDesign(.rounded)
+        .presentationDetents([.medium])
+        .presentationCornerRadius(Lounge.Radius.xl)
     }
 }

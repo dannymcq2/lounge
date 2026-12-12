@@ -19,17 +19,20 @@ public struct RootFlowView: View {
 
     public var body: some View {
         ZStack {
-            model.currentBackground.gradient
-                .ignoresSafeArea()
+            LoungeBackdrop(theme: model.currentBackground)
             Group {
                 if compact {
                     compactStart
                 } else {
                     content
+                        .transition(.opacity.combined(with: .scale(scale: 0.985)))
                 }
             }
-            .foregroundStyle(model.currentBackground.prefersLightContent ? Color.white : Color.primary)
         }
+        .animation(Lounge.Motion.gentle, value: model.phase)
+        .animation(Lounge.Motion.gentle, value: model.currentBackground)
+        .loungeTheme(model.currentBackground)
+        .fontDesign(.rounded)
     }
 
     /// The Messages compact panel only offers a way into the expanded view.
@@ -38,12 +41,9 @@ public struct RootFlowView: View {
             onRequestExpand?()
         } label: {
             Text(model.phase == .lobby ? "Start a game" : "Back to game")
-                .font(.headline)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
         }
-        .buttonStyle(.borderedProminent)
-        .padding(.horizontal, 24)
+        .buttonStyle(.loungePrimary)
+        .padding(.horizontal, Lounge.Space.lg)
     }
 
     @ViewBuilder

@@ -11,13 +11,16 @@ public struct LobbyView: View {
 
     public var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: Lounge.Space.xl) {
                 header
                 playersSection
                 actions
             }
-            .padding(20)
+            .padding(.horizontal, Lounge.Space.lg)
+            .padding(.top, Lounge.Space.xl)
+            .padding(.bottom, Lounge.Space.lg)
         }
+        .scrollIndicators(.hidden)
         .sheet(isPresented: $showNameSheet) {
             if let human = model.humanPlayer {
                 ChangeNameSheet(model: model, playerId: human.playerId)
@@ -26,63 +29,59 @@ public struct LobbyView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(LoungeConfigProxy.displayName)
-                .font(.largeTitle.weight(.bold))
-            Text("Local table — pass the phone between turns. Hands stay hidden.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+        HStack(alignment: .top) {
+            ScreenHeader(
+                LoungeConfigProxy.displayName,
+                subtitle: "Local table. Pass the phone between turns; hands stay hidden.",
+                large: true
+            )
+            Button {
+                model.openSettings()
+            } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 16, weight: .semibold))
+                    .frame(width: 44, height: 44)
+                    .loungeSurface(radius: 22, padding: 0)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Settings")
         }
     }
 
     private var playersSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Players")
-                .font(.headline)
-            ForEach(model.players) { player in
-                SeatChip(
-                    name: player.displayName,
-                    marker: player.marker,
-                    wins: player.trophies.totalWins,
-                    isActive: player.isHuman,
-                    handCount: nil,
-                    isHost: model.isHost(player.playerId)
-                )
+        VStack(alignment: .leading, spacing: Lounge.Space.sm) {
+            HStack {
+                SectionLabel("Players · \(model.players.count)")
+                Spacer()
+                Button {
+                    showNameSheet = true
+                } label: {
+                    Label("Edit name", systemImage: "pencil")
+                        .labelStyle(.titleAndIcon)
+                }
+                .buttonStyle(.loungeGhost)
             }
-            Button {
-                showNameSheet = true
-            } label: {
-                Label("Change my name", systemImage: "pencil")
+            VStack(spacing: Lounge.Space.xs) {
+                ForEach(model.players) { player in
+                    SeatChip(
+                        name: player.displayName,
+                        marker: player.marker,
+                        wins: player.trophies.totalWins,
+                        isActive: player.isHuman,
+                        handCount: nil,
+                        isHost: model.isHost(player.playerId)
+                    )
+                }
             }
-            .buttonStyle(.bordered)
         }
     }
 
     private var actions: some View {
-        VStack(spacing: 10) {
-            Button {
-                model.openGamePicker()
-            } label: {
-                Text("Choose a game")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-
-            Button {
-                model.startVote()
-            } label: {
-                Text("Vote on a game")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.bordered)
-
-            Button {
-                model.openSettings()
-            } label: {
-                Label("Settings", systemImage: "gearshape")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.bordered)
+        VStack(spacing: Lounge.Space.sm) {
+            Button("Choose a game") { model.openGamePicker() }
+                .buttonStyle(.loungePrimary)
+            Button("Vote on a game") { model.startVote() }
+                .buttonStyle(.loungeSecondary)
         }
     }
 }

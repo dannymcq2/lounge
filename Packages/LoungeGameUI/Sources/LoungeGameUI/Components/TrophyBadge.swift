@@ -13,14 +13,16 @@ public struct TrophyBadge: View {
     public var body: some View {
         HStack(spacing: 4) {
             Image(systemName: "trophy.fill")
-                .font(compact ? .caption2 : .caption)
+                .font(.system(size: compact ? 9 : 11, weight: .semibold))
+                .foregroundStyle(SeatMarker.gold.color)
             Text("\(wins)")
-                .font(compact ? .caption2.weight(.semibold) : .caption.weight(.semibold))
+                .font(.system(size: compact ? 11 : 13, weight: .semibold, design: .rounded))
                 .monospacedDigit()
         }
-        .padding(.horizontal, compact ? 6 : 8)
-        .padding(.vertical, compact ? 3 : 4)
-        .background(.ultraThinMaterial, in: Capsule())
+        .padding(.horizontal, compact ? 7 : 10)
+        .padding(.vertical, compact ? 3 : 5)
+        .background(Color.primary.opacity(0.06), in: Capsule())
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(wins) wins")
     }
 }

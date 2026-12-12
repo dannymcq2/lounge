@@ -22,21 +22,28 @@ public struct UnoGameView: View {
                 table(pub)
                 if let notice = model.tableNotice {
                     Text(notice)
-                        .font(.footnote.weight(.semibold))
+                        .font(Lounge.Typeface.caption.weight(.semibold))
+                        .padding(.horizontal, Lounge.Space.md)
+                        .padding(.vertical, Lounge.Space.xs)
+                        .loungeSurface(radius: 20, padding: 0)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
                 }
                 Spacer(minLength: 0)
                 hand
                 if let error = model.errorMessage {
-                    Text(error).font(.footnote).foregroundStyle(.red)
+                    Text(error)
+                        .font(Lounge.Typeface.caption)
+                        .foregroundStyle(Lounge.Palette.danger)
                 }
             } else {
                 ProgressView()
                     .frame(maxHeight: .infinity)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.top, 4)
-        .padding(.bottom, 12)
+        .padding(.horizontal, Lounge.Space.md)
+        .padding(.top, Lounge.Space.xxs)
+        .padding(.bottom, Lounge.Space.sm)
+        .animation(Lounge.Motion.gentle, value: model.tableNotice)
         .overlay {
             if pendingWild != nil {
                 wildColorPicker
@@ -70,9 +77,8 @@ public struct UnoGameView: View {
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
                 Button("End game", role: .destructive) { confirmEndGame = true }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.loungeChipDestructive)
             }
-            .font(.caption.weight(.semibold))
         }
     }
 
@@ -100,7 +106,7 @@ public struct UnoGameView: View {
     }
 
     private func table(_ pub: UnoPublicView) -> some View {
-        HStack(alignment: .top, spacing: 28) {
+        HStack(alignment: .top, spacing: Lounge.Space.xl) {
             VStack(spacing: 6) {
                 ZStack {
                     CardView(card: nil, faceDown: true, width: pileCardWidth)
@@ -108,26 +114,30 @@ public struct UnoGameView: View {
                     CardView(card: nil, faceDown: true, width: pileCardWidth)
                 }
                 Text("\(pub.drawPileCount) left")
-                    .font(.caption2.monospacedDigit())
+                    .font(Lounge.Typeface.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
             VStack(spacing: 6) {
                 CardView(card: pub.discardTop, width: pileCardWidth, wildColor: pub.currentColor)
                 if let color = pub.currentColor {
-                    HStack(spacing: 4) {
-                        Circle().fill(color.swatch).frame(width: 10, height: 10)
+                    HStack(spacing: 6) {
+                        MarkerDot(color.swatch, size: 8)
                         Text(color.displayTitle)
                     }
-                    .font(.caption2.weight(.semibold))
+                    .font(Lounge.Typeface.caption.weight(.semibold))
                 }
             }
             if pub.pendingDrawCount > 0 {
                 Text("+\(pub.pendingDrawCount)")
-                    .font(.title.weight(.bold))
-                    .padding(.top, 30)
+                    .font(Lounge.Typeface.number)
+                    .foregroundStyle(Lounge.Palette.danger)
+                    .padding(.horizontal, Lounge.Space.sm)
+                    .padding(.vertical, Lounge.Space.xxs)
+                    .background(Lounge.Palette.danger.opacity(0.14), in: Capsule())
+                    .padding(.top, 34)
             }
         }
-        .padding(.top, 4)
+        .padding(.vertical, Lounge.Space.sm)
     }
 
     private var legalPlays: Set<String> {
@@ -143,20 +153,20 @@ public struct UnoGameView: View {
         let playable = legalPlays
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Your hand")
-                    .font(.headline)
+                SectionLabel("Your hand · \(cards.count)")
                 Spacer()
                 Button("Draw") { model.applyUnoAction(.draw) }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.loungeChip)
                 if let state = model.unoState,
                    let viewer = model.viewingAs,
                    UnoEngine.legalActions(for: viewer, in: state).contains(.stopDrawing) {
                     Button("Stop drawing") { model.applyUnoAction(.stopDrawing) }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.loungeChip)
                 }
             }
             if cards.isEmpty {
                 Text("Waiting…")
+                    .font(Lounge.Typeface.callout)
                     .foregroundStyle(.secondary)
             } else {
                 HandFan(cards: cards, playable: playable, cardWidth: handCardWidth, onPlay: play)
@@ -167,13 +177,13 @@ public struct UnoGameView: View {
 
     private var wildColorPicker: some View {
         ZStack {
-            Color.black.opacity(0.35)
+            Color.black.opacity(0.25)
                 .ignoresSafeArea()
                 .onTapGesture { pendingWild = nil }
-            VStack(spacing: 16) {
+            VStack(spacing: Lounge.Space.lg) {
                 Text("Choose a color")
-                    .font(.headline)
-                HStack(spacing: 16) {
+                    .font(Lounge.Typeface.title)
+                HStack(spacing: Lounge.Space.md) {
                     ForEach(UnoColor.allCases, id: \.self) { color in
                         Button {
                             if let card = pendingWild {
@@ -183,20 +193,21 @@ public struct UnoGameView: View {
                         } label: {
                             Circle()
                                 .fill(color.swatch)
-                                .frame(width: 52, height: 52)
-                                .overlay(Circle().strokeBorder(.white, lineWidth: 2))
-                                .shadow(color: .black.opacity(0.2), radius: 3, y: 1)
+                                .frame(width: 56, height: 56)
+                                .overlay(Circle().strokeBorder(.white.opacity(0.8), lineWidth: 3))
+                                .shadow(color: color.swatch.opacity(0.45), radius: 10, y: 4)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(color.displayTitle)
                     }
                 }
                 Button("Cancel") { pendingWild = nil }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.loungeGhost)
             }
-            .padding(20)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .padding(24)
+            .padding(Lounge.Space.lg)
+            .loungeSurface(radius: Lounge.Radius.xl, padding: 0)
+            .padding(Lounge.Space.lg)
+            .transition(.scale(scale: 0.92).combined(with: .opacity))
         }
     }
 
