@@ -1,0 +1,26 @@
+name: LoungeCore Linux
+
+on:
+  push:
+    branches: [main, m2-local-ui, 'm*']
+    paths:
+      - 'Packages/LoungeCore/**'
+      - '.github/workflows/loungecore-linux.yml'
+  pull_request:
+    paths:
+      - 'Packages/LoungeCore/**'
+      - '.github/workflows/loungecore-linux.yml'
+
+jobs:
+  test-linux:
+    name: swift test (Linux)
+    runs-on: ubuntu-latest
+    container:
+      image: swift:6.0
+    defaults:
+      run:
+        working-directory: Packages/LoungeCore
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run LoungeCore tests
+        run: swift test --parallel
