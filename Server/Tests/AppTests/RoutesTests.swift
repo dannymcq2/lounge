@@ -122,6 +122,35 @@ final class RoutesTests: XCTestCase {
         XCTAssertEqual(host, "Alice")
     }
 
+    func testDeviceTokenRequiresAuthAndStoresHex() async throws {
+        let token = try await register("alice")
+        try await app.test(.POST, "v1/devices", beforeRequest: { req in
+            try req.content.encode(RegisterDeviceRequest(token: "abcd"))
+        }, afterResponse: { res in
+            XCTAssertEqual(res.status, .unauthorized)
+        })
+        try await app.test(.POST, "v1/devices", beforeRequest: { req in
+            req.headers.bearerAuthorization = BearerAuthorization(token: token)
+            try req.content.encode(RegisterDeviceRequest(token: "  "))
+        }, afterResponse: { res in
+            XCTAssertEqual(res.status, .badRequest)
+        })
+        try await app.test(.POST, "v1/devices", beforeRequest: { req in
+            req.headers.bearerAuthorization = BearerAuthorization(token: token)
+            try req.content.encode(RegisterDeviceRequest(token: "AB-CD"))
+        }, afterResponse: { res in
+            XCTAssertEqual(res.status, .badRequest)
+        })
+        try await app.test(.POST, "v1/devices", beforeRequest: { req in
+            req.headers.bearerAuthorization = BearerAuthorization(token: token)
+            try req.content.encode(RegisterDeviceRequest(token: "AbCd12"))
+        }, afterResponse: { res in
+            XCTAssertEqual(res.status, .noContent)
+        })
+        let stored = await services.registry.deviceToken(for: PlayerID(rawValue: "alice"))
+        XCTAssertEqual(stored, "abcd12")
+    }
+
     func testUnknownSessionIs404() async throws {
         let token = try await register("alice")
         let fake = CreateSessionResponse(sessionId: LoungeCore.SessionID(), inviteToken: "x")

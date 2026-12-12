@@ -202,6 +202,34 @@ final class RoomTests: XCTestCase {
         XCTAssertEqual(session.hostId, alice.playerId)
     }
 
+    func testPushSkippedWhenThePlayerIsConnected() async throws {
+        var core = try startedCore()
+        let current = try XCTUnwrap(core.frame(for: alice.playerId).game?.publicView.currentPlayerId)
+        let push = RecordingPush()
+        let room = Room(core: core, hostGrace: .seconds(30), push: push)
+        await room.connect(alice.playerId, sink: RecordingSink())
+        await room.connect(bob.playerId, sink: RecordingSink())
+
+        await room.handle(.uno(actionId: "d", action: .draw), from: current)
+
+        let nudged = await push.players
+        XCTAssertTrue(nudged.isEmpty)
+    }
+
+    func testPushWhenTurnChangesToAPlayerWithNoSocket() async throws {
+        var core = try startedCore()
+        let current = try XCTUnwrap(core.frame(for: alice.playerId).game?.publicView.currentPlayerId)
+        let waiting = current == alice.playerId ? bob.playerId : alice.playerId
+        let push = RecordingPush()
+        let room = Room(core: core, hostGrace: .seconds(30), push: push)
+        await room.connect(current, sink: RecordingSink())
+
+        await room.handle(.uno(actionId: "d", action: .draw), from: current)
+
+        let nudged = await push.players
+        XCTAssertEqual(nudged, [waiting])
+    }
+
     func testSecondSocketKeepsPlayerConnected() async throws {
         let room = Room(core: makeCore(), hostGrace: .seconds(60))
         let phone = RecordingSink()
@@ -218,6 +246,14 @@ final class RoomTests: XCTestCase {
 actor RecordingSinkStore {
     var frames: [ServerFrame] = []
     func append(_ frame: ServerFrame) { frames.append(frame) }
+}
+
+actor RecordingPush: TurnPushing {
+    private(set) var players: [PlayerID] = []
+
+    func yourTurn(playerId: PlayerID, sessionId: SessionID) async {
+        players.append(playerId)
+    }
 }
 
 final class RecordingSink: FrameSink {

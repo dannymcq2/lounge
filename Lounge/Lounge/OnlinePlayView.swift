@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Combine
 import LoungeCore
 import LoungeClient
 import LoungeGameUI
@@ -31,6 +32,14 @@ struct OnlinePlayView: View {
             }
         }
         .onAppear { nameText = model.displayName }
+        .task(id: model.session?.id.rawValue) {
+            guard model.session != nil else { return }
+            TurnAlerts.registerForRemoteNotifications()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .loungeDeviceToken)) { note in
+            guard let token = note.userInfo?["token"] as? String else { return }
+            Task { await model.registerDeviceToken(token) }
+        }
         .sheet(isPresented: $showName) { nameSheet }
     }
 

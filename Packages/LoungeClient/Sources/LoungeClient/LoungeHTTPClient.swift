@@ -64,6 +64,15 @@ public struct LoungeHTTPClient: Sendable {
         let _: EmptyResponse = try await send(path: path, token: accessToken, body: body, allowEmpty: true)
     }
 
+    public func registerDevice(accessToken: String, deviceToken: String) async throws {
+        let _: EmptyResponse = try await send(
+            path: "v1/devices",
+            token: accessToken,
+            body: RegisterDeviceRequest(token: deviceToken),
+            allowEmpty: true
+        )
+    }
+
     private func endpoint(_ path: String) -> URL? {
         guard var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else { return nil }
         components.path = "/" + path

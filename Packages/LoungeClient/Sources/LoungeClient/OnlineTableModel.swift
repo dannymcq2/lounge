@@ -30,6 +30,18 @@ public final class OnlineTableModel {
     private let socket = SessionSocket()
     private var accessToken: String?
     private var sawLaunchSequence: Int?
+    /// Nil until a snapshot has been applied in this process. Older seqs are ignored after that.
+    private var appliedSeq: UInt64?
+    /// Session we mean to be in, including before the first snapshot arrives.
+    private var intendedSessionId: SessionID?
+    private var keepAlive = false
+    private var connectionEpoch = 0
+    private var reconnectAttempt = 0
+    private var reconnectTask: Task<Void, Never>?
+    private var pendingDeviceToken: String?
+    private var uploadedDeviceToken: String?
+    private var uploadDeviceOnNextFrame = false
+    private var deviceUploadInFlight = false
 
     public init(store: SharedTableStore = SharedTableStore()) {
         self.store = store
@@ -78,9 +90,11 @@ public final class OnlineTableModel {
         await run {
             try await withFreshToken { token in
                 let created = try await makeClient().createSession(accessToken: token, displayName: displayName)
+                let epoch = beginConnection()
                 inviteToken = created.inviteToken
                 store.lastSessionId = created.sessionId.rawValue
-                try await openSocket(sessionId: created.sessionId, token: token)
+                intendedSessionId = created.sessionId
+                try await openSocket(sessionId: created.sessionId, token: token, epoch: epoch)
             }
         }
     }
@@ -94,15 +108,29 @@ public final class OnlineTableModel {
                     accessToken: token,
                     body: JoinSessionRequest(sessionId: sessionId, inviteToken: inviteToken, profile: profile)
                 )
+                let epoch = beginConnection()
                 store.lastSessionId = sessionId.rawValue
-                try await openSocket(sessionId: sessionId, token: token)
+                intendedSessionId = sessionId
+                try await openSocket(sessionId: sessionId, token: token, epoch: epoch)
             }
         }
     }
 
-    public func rejoinSavedSession() async {
+    /// Cold launch and the rejoin button. Members join with no invite, then the socket opens.
+    /// A dropped socket retries with backoff. A missing table stops.
+    public func resumeSavedSession() async {
+        if session != nil {
+            await reconnect()
+            return
+        }
         guard let sessionId = savedSessionId else { return }
-        await join(sessionId: sessionId, inviteToken: nil)
+        let epoch = beginConnection()
+        intendedSessionId = sessionId
+        await reconnectNow(epoch: epoch)
+    }
+
+    public func rejoinSavedSession() async {
+        await resumeSavedSession()
     }
 
     public func open(_ url: URL) {
@@ -154,23 +182,42 @@ public final class OnlineTableModel {
 
     /// Closes the socket and forgets the in-memory invite. The last session id stays so a member can rejoin.
     public func closeTable() {
+        connectionEpoch += 1
+        keepAlive = false
+        reconnectTask?.cancel()
+        reconnectTask = nil
         socket.close()
         isConnected = false
         session = nil
         game = nil
         inviteToken = nil
+        intendedSessionId = nil
         launchReveal = nil
         tableNotice = nil
         errorMessage = nil
         sawLaunchSequence = nil
+        appliedSeq = nil
+        lastSeq = 0
+    }
+
+    /// Sends the APNs device token once this player is in a session. Failures stay quiet; the table still works.
+    public func registerDeviceToken(_ token: String) async {
+        let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !trimmed.isEmpty else { return }
+        if trimmed != pendingDeviceToken {
+            pendingDeviceToken = trimmed
+            uploadedDeviceToken = nil
+        }
+        guard session != nil else { return }
+        await uploadDeviceTokenIfNeeded()
     }
 
     public func reconnect() async {
-        guard let session else { return }
-        await run {
-            let token = try await ensureAccessToken()
-            try await openSocket(sessionId: session.id, token: token)
-        }
+        guard let sessionId = targetSessionId() ?? savedSessionId else { return }
+        let epoch = beginConnection()
+        intendedSessionId = session?.id ?? sessionId
+        reconnectAttempt = 0
+        await reconnectNow(epoch: epoch)
     }
 
     private func send(_ message: ClientMessage) {
@@ -189,10 +236,13 @@ public final class OnlineTableModel {
         do {
             try await work()
         } catch let error as LoungeHTTPError {
+            if !isConnected { keepAlive = false }
             errorMessage = error.message
         } catch let error as KeychainIdentityError {
+            if !isConnected { keepAlive = false }
             errorMessage = keychainMessage(error)
         } catch {
+            if !isConnected { keepAlive = false }
             errorMessage = "Something went wrong."
         }
     }
@@ -244,20 +294,25 @@ public final class OnlineTableModel {
         return LoungeHTTPClient(baseURL: url)
     }
 
-    private func openSocket(sessionId: SessionID, token: String) async throws {
+    private func openSocket(sessionId: SessionID, token: String, epoch: Int) async throws {
+        guard connectionEpoch == epoch else { return }
         guard let http = LoungeServerURL.httpBase(from: serverBaseURL),
               let url = LoungeServerURL.webSocketURL(sessionId: sessionId, httpBase: http) else {
             throw LoungeHTTPError(status: 0, message: "The server address isn’t valid.")
         }
         accessToken = token
+        intendedSessionId = sessionId
+        uploadDeviceOnNextFrame = true
         socket.connect(url: url, accessToken: token, onText: { [weak self] text in
             self?.receive(text)
         }, onClose: { [weak self] in
-            guard let self else { return }
-            let hadTable = self.session != nil
-            self.isConnected = false
-            self.errorMessage = hadTable ? "Connection closed." : "Couldn’t open the table."
+            self?.socketDropped(epoch: epoch)
         })
+        guard connectionEpoch == epoch else {
+            socket.close()
+            return
+        }
+        keepAlive = true
         isConnected = true
     }
 
@@ -266,15 +321,18 @@ public final class OnlineTableModel {
             return
         }
         if session?.id != frame.session.id {
+            appliedSeq = nil
             lastSeq = 0
             sawLaunchSequence = nil
         }
-        guard frame.seq >= lastSeq else { return }
+        guard SnapshotSeq.shouldApply(seq: frame.seq, alreadyApplied: appliedSeq) else { return }
+        reconnectAttempt = 0
         let previous = game?.publicView
         if let launch = frame.game?.publicView.lastLaunch, launch.sequence != sawLaunchSequence {
             sawLaunchSequence = launch.sequence
             launchReveal = launch
         }
+        appliedSeq = frame.seq
         lastSeq = frame.seq
         store.lastSeq = frame.seq
         store.lastSessionId = frame.session.id.rawValue
@@ -287,10 +345,136 @@ public final class OnlineTableModel {
         if let notice = notice(from: frame.events, previous: previous, next: frame.game?.publicView) {
             tableNotice = notice
         }
+        if errorMessage == "Reconnecting…" {
+            errorMessage = nil
+        }
         if let error = frame.error {
             errorMessage = error.message
         } else if frame.ack != nil {
             errorMessage = nil
+        }
+        if uploadDeviceOnNextFrame {
+            uploadDeviceOnNextFrame = false
+            Task { await uploadDeviceTokenIfNeeded() }
+        }
+    }
+
+    @discardableResult
+    private func beginConnection() -> Int {
+        connectionEpoch += 1
+        reconnectTask?.cancel()
+        reconnectTask = nil
+        keepAlive = true
+        return connectionEpoch
+    }
+
+    private func targetSessionId() -> SessionID? {
+        session?.id ?? intendedSessionId
+    }
+
+    /// Join (invite only for a new player) and open the socket. Does not run the rules.
+    private func connect(sessionId: SessionID, inviteToken: String?, epoch: Int) async throws {
+        guard connectionEpoch == epoch else { return }
+        intendedSessionId = sessionId
+        try await withFreshToken { token in
+            guard self.connectionEpoch == epoch else { return }
+            let profile = PlayerProfile(playerId: try self.currentPlayerId(), displayName: self.displayName)
+            try await self.makeClient().join(
+                accessToken: token,
+                body: JoinSessionRequest(sessionId: sessionId, inviteToken: inviteToken, profile: profile)
+            )
+            guard self.connectionEpoch == epoch else { return }
+            self.store.lastSessionId = sessionId.rawValue
+            try await self.openSocket(sessionId: sessionId, token: token, epoch: epoch)
+        }
+    }
+
+    private func reconnectNow(epoch: Int) async {
+        guard connectionEpoch == epoch, keepAlive, let sessionId = targetSessionId() else { return }
+        let showBusy = session == nil && !isBusy
+        if showBusy { isBusy = true }
+        defer { if showBusy { isBusy = false } }
+        do {
+            try await connect(sessionId: sessionId, inviteToken: nil, epoch: epoch)
+            guard connectionEpoch == epoch else { return }
+            if errorMessage == "Reconnecting…" { errorMessage = nil }
+        } catch let error as LoungeHTTPError where Self.stopsReconnect(error) {
+            guard connectionEpoch == epoch else { return }
+            stopResume(message: Self.resumeMessage(error), forget: error.status == 404 || error.status == 403)
+        } catch is KeychainIdentityError {
+            guard connectionEpoch == epoch else { return }
+            stopResume(message: "Couldn’t read this device’s identity.", forget: false)
+        } catch {
+            guard connectionEpoch == epoch, keepAlive else { return }
+            errorMessage = "Reconnecting…"
+            scheduleReconnect(epoch: epoch)
+        }
+    }
+
+    private func scheduleReconnect(epoch: Int) {
+        reconnectTask?.cancel()
+        let attempt = reconnectAttempt
+        reconnectAttempt += 1
+        let seconds = ReconnectBackoff.delaySeconds(attempt: attempt, jitterUnit: Double.random(in: 0...1))
+        let delay = Duration.milliseconds(Int((seconds * 1000).rounded()))
+        reconnectTask = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            await self?.reconnectNow(epoch: epoch)
+        }
+    }
+
+    private func socketDropped(epoch: Int) {
+        guard connectionEpoch == epoch else { return }
+        isConnected = false
+        guard keepAlive, targetSessionId() != nil else { return }
+        errorMessage = "Reconnecting…"
+        scheduleReconnect(epoch: epoch)
+    }
+
+    private func stopResume(message: String, forget: Bool) {
+        keepAlive = false
+        reconnectTask?.cancel()
+        reconnectTask = nil
+        errorMessage = message
+        isConnected = false
+        if forget {
+            store.lastSessionId = nil
+            intendedSessionId = nil
+            session = nil
+            game = nil
+            inviteToken = nil
+            socket.close()
+        }
+    }
+
+    private static func stopsReconnect(_ error: LoungeHTTPError) -> Bool {
+        switch error.status {
+        case 400, 401, 403, 404: return true
+        default: return false
+        }
+    }
+
+    private static func resumeMessage(_ error: LoungeHTTPError) -> String {
+        switch error.status {
+        case 404: return "That table isn’t available anymore."
+        case 403: return "You need an invite to join that table."
+        default: return error.message
+        }
+    }
+
+    private func uploadDeviceTokenIfNeeded() async {
+        guard !deviceUploadInFlight else { return }
+        guard let token = pendingDeviceToken, session != nil, token != uploadedDeviceToken else { return }
+        deviceUploadInFlight = true
+        defer { deviceUploadInFlight = false }
+        do {
+            try await withFreshToken { access in
+                try await self.makeClient().registerDevice(accessToken: access, deviceToken: token)
+            }
+            uploadedDeviceToken = token
+        } catch {
+            uploadedDeviceToken = nil
         }
     }
 

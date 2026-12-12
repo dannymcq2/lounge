@@ -36,4 +36,20 @@ final class ClientWireTests: XCTestCase {
         XCTAssertFalse(keys.contains("inviteToken"))
         XCTAssertFalse(keys.contains("playerSecret"))
     }
+
+    func testOlderSnapshotSeqIsIgnored() {
+        XCTAssertTrue(SnapshotSeq.shouldApply(seq: 0, alreadyApplied: nil))
+        XCTAssertTrue(SnapshotSeq.shouldApply(seq: 4, alreadyApplied: 4), "an equal seq is the current snapshot, not an older one")
+        XCTAssertTrue(SnapshotSeq.shouldApply(seq: 5, alreadyApplied: 4))
+        XCTAssertFalse(SnapshotSeq.shouldApply(seq: 3, alreadyApplied: 4))
+    }
+
+    func testReconnectBackoffGrowsThenCaps() {
+        XCTAssertEqual(ReconnectBackoff.delaySeconds(attempt: 0, jitterUnit: 0), 1)
+        XCTAssertEqual(ReconnectBackoff.delaySeconds(attempt: 1, jitterUnit: 0), 2)
+        XCTAssertEqual(ReconnectBackoff.delaySeconds(attempt: 3, jitterUnit: 0), 8)
+        XCTAssertEqual(ReconnectBackoff.delaySeconds(attempt: 10, jitterUnit: 0), ReconnectBackoff.capSeconds)
+        XCTAssertEqual(ReconnectBackoff.delaySeconds(attempt: 0, jitterUnit: 1), 1.2, accuracy: 0.001)
+        XCTAssertEqual(ReconnectBackoff.delaySeconds(attempt: -2, jitterUnit: 0), 1)
+    }
 }
