@@ -7,13 +7,15 @@ public enum UnoAction: Codable, Sendable, Equatable {
     case stopDrawing
     case pass
     case callUno
+    /// Teams: give one card to your partner, once per turn. Your turn continues.
+    case passCard(cardId: String)
 
     private enum CodingKeys: String, CodingKey {
         case type, cardId, chosenColor, swapWith
     }
 
     private enum Kind: String, Codable {
-        case play, draw, stopDrawing, pass, callUno
+        case play, draw, stopDrawing, pass, callUno, passCard
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -32,6 +34,9 @@ public enum UnoAction: Codable, Sendable, Equatable {
             try c.encode(Kind.pass, forKey: .type)
         case .callUno:
             try c.encode(Kind.callUno, forKey: .type)
+        case .passCard(let cardId):
+            try c.encode(Kind.passCard, forKey: .type)
+            try c.encode(cardId, forKey: .cardId)
         }
     }
 
@@ -52,6 +57,8 @@ public enum UnoAction: Codable, Sendable, Equatable {
             self = .pass
         case .callUno:
             self = .callUno
+        case .passCard:
+            self = .passCard(cardId: try c.decode(String.self, forKey: .cardId))
         }
     }
 }

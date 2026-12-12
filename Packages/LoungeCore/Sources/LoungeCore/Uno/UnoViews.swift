@@ -23,9 +23,13 @@ public struct UnoPublicView: Codable, Sendable, Equatable {
     public var winners: [PlayerID]
     /// True when the current player is in a multi-draw sequence (drawUntilMatch*).
     public var isDrawing: Bool
+    public var usesLauncher: Bool
+    public var lastLaunch: UnoLaunch?
 }
 
 public struct UnoPrivateView: Codable, Sendable, Equatable {
     public var playerId: PlayerID
     public var hand: [UnoCard]
+    /// Teams: partners may look at each other's hand.
+    public var partnerHand: [UnoCard]?
 }

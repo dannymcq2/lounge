@@ -6,6 +6,7 @@ public struct UnoGameView: View {
     @State private var pendingWild: UnoCard?
     @State private var pendingSeven: UnoCard?
     @State private var confirmEndGame = false
+    @State private var isGivingCard = false
 
     private let handCardWidth: CGFloat = 64
     private let pileCardWidth: CGFloat = 68
@@ -25,6 +26,7 @@ public struct UnoGameView: View {
                         .font(.footnote.weight(.semibold))
                 }
                 Spacer(minLength: 0)
+                partnerHand
                 hand
                 if let error = model.errorMessage {
                     Text(error).font(.footnote).foregroundStyle(.red)
@@ -40,13 +42,17 @@ public struct UnoGameView: View {
         .overlay {
             if pendingWild != nil {
                 wildColorPicker
+            } else if let launch = model.launchReveal {
+                LauncherReveal(count: launch.count) { model.finishLaunchReveal() }
+                    .id(launch.sequence)
             }
         }
+        .onChange(of: model.viewingAs) { isGivingCard = false }
         .confirmationDialog("Swap hands with", isPresented: Binding(
             get: { pendingSeven != nil },
             set: { if !$0 { pendingSeven = nil } }
         ), titleVisibility: .visible) {
-            ForEach(model.players.filter { $0.playerId != model.viewingAs }) { player in
+            ForEach(swapTargets) { player in
                 Button(player.displayName) {
                     if let card = pendingSeven {
                         model.applyUnoAction(.play(cardId: card.id, chosenColor: nil, swapWith: player.playerId))
@@ -130,25 +136,74 @@ public struct UnoGameView: View {
         .padding(.top, 4)
     }
 
-    private var legalPlays: Set<String> {
+    private var swapTargets: [LocalPlayer] {
+        let seated = Set(model.publicView?.players.filter { $0.handCount > 0 }.map(\.playerId) ?? [])
+        return model.players.filter { $0.playerId != model.viewingAs && seated.contains($0.playerId) }
+    }
+
+    private var legalActions: [UnoAction] {
         guard let state = model.unoState, let viewer = model.viewingAs else { return [] }
-        return Set(UnoEngine.legalActions(for: viewer, in: state).compactMap {
+        return UnoEngine.legalActions(for: viewer, in: state)
+    }
+
+    private var legalPlays: Set<String> {
+        Set(legalActions.compactMap {
             if case .play(let cardId, _, _) = $0 { return cardId }
             return nil
         })
     }
 
+    private var passableCards: Set<String> {
+        Set(legalActions.compactMap {
+            if case .passCard(let cardId) = $0 { return cardId }
+            return nil
+        })
+    }
+
+    @ViewBuilder
+    private var partnerHand: some View {
+        if let cards = model.activePartnerHand, let partner = model.activePartner {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(cards.isEmpty ? "\(partner.displayName) is out" : "\(partner.displayName)’s hand")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: -14) {
+                        ForEach(cards) { card in
+                            CardView(card: card, width: 34)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(partner.displayName)’s hand: \(cards.map(\.spokenName).joined(separator: ", "))")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
     private var hand: some View {
         let cards = model.activeVisibleHand
-        let playable = legalPlays
+        let passable = passableCards
+        let playable = isGivingCard ? passable : legalPlays
+        let usesLauncher = model.publicView?.usesLauncher == true && model.publicView?.pendingDrawCount == 0
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Your hand")
+                Text(isGivingCard ? "Pick a card to give" : "Your hand")
                     .font(.headline)
                 Spacer()
-                Button("Draw") { model.applyUnoAction(.draw) }
-                    .buttonStyle(.bordered)
-                if let state = model.unoState,
+                if isGivingCard {
+                    Button("Cancel") { isGivingCard = false }
+                        .buttonStyle(.bordered)
+                } else {
+                    if !passable.isEmpty {
+                        Button("Give a card") { isGivingCard = true }
+                            .buttonStyle(.bordered)
+                    }
+                    Button(usesLauncher ? "Launcher" : "Draw") { model.applyUnoAction(.draw) }
+                        .buttonStyle(.bordered)
+                }
+                if !isGivingCard, let state = model.unoState,
                    let viewer = model.viewingAs,
                    UnoEngine.legalActions(for: viewer, in: state).contains(.stopDrawing) {
                     Button("Stop drawing") { model.applyUnoAction(.stopDrawing) }
@@ -201,7 +256,10 @@ public struct UnoGameView: View {
     }
 
     private func play(_ card: UnoCard) {
-        if card.isWild {
+        if isGivingCard {
+            isGivingCard = false
+            model.applyUnoAction(.passCard(cardId: card.id))
+        } else if card.isWild {
             pendingWild = card
         } else if needsSwapTarget(card) {
             pendingSeven = card
@@ -222,6 +280,77 @@ public struct UnoGameView: View {
 
 /// Press and slide across the fan to lift the card under your finger; release to play it,
 /// or slide well off the hand to cancel. A quick tap plays the card directly.
+/// Attack: spins through counts, lands on the real one, then hands the turn on.
+private struct LauncherReveal: View {
+    let count: Int
+    let onFinish: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = 0
+    @State private var landed = false
+    @State private var finished = false
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.45)
+                .ignoresSafeArea()
+                .onTapGesture { if landed { finish() } }
+            VStack(spacing: 14) {
+                Text("Launcher")
+                    .font(.headline)
+                ZStack {
+                    CardView(card: nil, faceDown: true, width: 96)
+                        .rotationEffect(.degrees(landed || reduceMotion ? 0 : Double(shown % 2 == 0 ? -6 : 6)))
+                    Text("\(shown)")
+                        .font(.system(size: 44, weight: .heavy, design: .rounded).monospacedDigit())
+                        .foregroundStyle(.white)
+                        .contentTransition(.numericText())
+                        .frame(width: 70, height: 70)
+                        .background(Circle().fill(.black.opacity(0.85)))
+                        .overlay(Circle().strokeBorder(.white, lineWidth: 3))
+                }
+                Text(landed ? resultText : " ")
+                    .font(.title3.weight(.bold))
+            }
+            .padding(24)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .scaleEffect(landed && count >= 5 && !reduceMotion ? 1.06 : 1)
+            .animation(.spring(duration: 0.3), value: landed)
+        }
+        .sensoryFeedback(count == 0 ? .success : .impact(weight: .heavy), trigger: landed) { _, new in new }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(landed ? "Launcher: \(resultText)" : "Launcher firing")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { finish() }
+        .task {
+            if !reduceMotion {
+                for step in 0..<14 {
+                    withAnimation(.snappy(duration: 0.08)) { shown = (count + step * 5 + 3) % 9 }
+                    try? await Task.sleep(for: .milliseconds(60 + step * 9))
+                }
+            }
+            withAnimation(.snappy) { shown = count }
+            landed = true
+            try? await Task.sleep(for: .milliseconds(1400))
+            finish()
+        }
+    }
+
+    private var resultText: String {
+        switch count {
+        case 0: return "Safe! No cards"
+        case 1: return "1 card"
+        default: return "\(count) cards"
+        }
+    }
+
+    private func finish() {
+        guard !finished else { return }
+        finished = true
+        onFinish()
+    }
+}
+
 private struct HandFan: View {
     var cards: [UnoCard]
     var playable: Set<String>

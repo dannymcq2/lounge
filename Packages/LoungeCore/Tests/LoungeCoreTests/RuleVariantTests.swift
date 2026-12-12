@@ -124,12 +124,122 @@ final class RuleVariantTests: XCTestCase {
 
         var s = state(rules: .preset(.teams), hands: [
             [UnoCard(id: "a1", color: .blue, rank: .one)],
-            [UnoCard(id: "b1", color: .green, rank: .one)],
+            [],
             [UnoCard(id: "c1", color: .green, rank: .three)],
             [UnoCard(id: "last", color: .red, rank: .two)],
         ], current: 3, teams: [[a, c], [b, d]])
         s = try UnoEngine.apply(.play(cardId: "last", chosenColor: nil), from: d, to: s)
         XCTAssertEqual(Set(s.winnerIds), [b, d])
+    }
+
+    func testTeamsFirstPartnerOutSitsOutUntilPartnerFinishes() throws {
+        var s = state(rules: .preset(.teams), hands: [
+            [UnoCard(id: "last", color: .red, rank: .two)],
+            [UnoCard(id: "b1", color: .red, rank: .one), UnoCard(id: "b2", color: .blue, rank: .one)],
+            [UnoCard(id: "c1", color: .red, rank: .three)],
+            [UnoCard(id: "d1", color: .green, rank: .four), UnoCard(id: "d2", color: .green, rank: .five)],
+        ], teams: [[a, c], [b, d]])
+        s = try UnoEngine.apply(.play(cardId: "last", chosenColor: nil), from: a, to: s)
+        XCTAssertFalse(s.finished)
+        XCTAssertEqual(s.currentPlayerId, b)
+
+        // b draws, c plays its last card: a and c are both out, so their team wins.
+        s = try UnoEngine.apply(.draw, from: b, to: s)
+        XCTAssertEqual(s.currentPlayerId, c)
+        s = try UnoEngine.apply(.play(cardId: "c1", chosenColor: nil), from: c, to: s)
+        XCTAssertEqual(Set(s.winnerIds), [a, c])
+    }
+
+    func testTeamsTurnOrderSkipsPlayerWhoIsOut() throws {
+        var s = state(rules: .preset(.teams), hands: [
+            [],
+            [UnoCard(id: "b1", color: .red, rank: .one), UnoCard(id: "b2", color: .blue, rank: .one)],
+            [UnoCard(id: "c1", color: .yellow, rank: .three), UnoCard(id: "c2", color: .green, rank: .five)],
+            [UnoCard(id: "d1", color: .red, rank: .four), UnoCard(id: "d2", color: .green, rank: .six)],
+        ], current: 3, teams: [[a, c], [b, d]])
+        s = try UnoEngine.apply(.play(cardId: "d1", chosenColor: nil), from: d, to: s)
+        XCTAssertEqual(s.currentPlayerId, b)
+    }
+
+    func testTeamsPassOneCardPerTurnToPartner() throws {
+        var s = state(rules: .preset(.teams), hands: [
+            [UnoCard(id: "gift", color: .green, rank: .one), UnoCard(id: "keep", color: .blue, rank: .two)],
+            [UnoCard(id: "b1", color: .green, rank: .one)],
+            [UnoCard(id: "c1", color: .green, rank: .three)],
+            [UnoCard(id: "d1", color: .green, rank: .four)],
+        ], teams: [[a, c], [b, d]])
+        XCTAssertTrue(UnoEngine.legalActions(for: a, in: s).contains(.passCard(cardId: "gift")))
+
+        s = try UnoEngine.apply(.passCard(cardId: "gift"), from: a, to: s)
+        XCTAssertEqual(s.players[2].hand.map(\.id), ["c1", "gift"])
+        XCTAssertEqual(s.currentPlayerId, a)
+        XCTAssertThrowsError(try UnoEngine.apply(.passCard(cardId: "keep"), from: a, to: s))
+
+        XCTAssertEqual(UnoEngine.privateView(for: c, in: s).partnerHand?.map(\.id), ["keep"])
+
+        s = try UnoEngine.apply(.draw, from: a, to: s)
+        XCTAssertFalse(s.passedThisTurn)
+        XCTAssertFalse(UnoEngine.legalActions(for: b, in: s).contains(.passCard(cardId: "b1")), "last card can't be passed")
+    }
+
+    func testClassicHasNoPartnerOrCardPassing() {
+        let s = state(rules: .preset(.classic), hands: [
+            [UnoCard(id: "a1", color: .blue, rank: .one), UnoCard(id: "a2", color: .blue, rank: .two)],
+            [UnoCard(id: "b1", color: .green, rank: .one)],
+        ])
+        XCTAssertNil(UnoEngine.privateView(for: a, in: s).partnerHand)
+        XCTAssertFalse(UnoEngine.legalActions(for: a, in: s).contains(where: {
+            if case .passCard = $0 { return true }
+            return false
+        }))
+    }
+
+    func testLauncherDrawsZeroToEightAndEndsTurn() throws {
+        var counts = Set<Int>()
+        for seed in 1...200 {
+            var s = state(rules: .preset(.attack), hands: [
+                [UnoCard(id: "a1", color: .blue, rank: .one)],
+                [UnoCard(id: "b1", color: .green, rank: .one)],
+            ])
+            s.seed = UInt64(seed)
+            s.drawPile = (0..<20).map { UnoCard(id: "p\($0)", color: .yellow, rank: .two) }
+            let before = s.players[0].hand.count
+            let again = s
+            s = try UnoEngine.apply(.draw, from: a, to: s)
+            let launched = s.players[0].hand.count - before
+            XCTAssertTrue((0...8).contains(launched))
+            XCTAssertEqual(s.lastLaunch, UnoLaunch(playerId: a, count: launched, sequence: 1))
+            XCTAssertEqual(UnoEngine.publicView(s).lastLaunch?.count, launched)
+            XCTAssertEqual(s.currentPlayerId, b)
+            XCTAssertEqual(try UnoEngine.apply(.draw, from: a, to: again), s, "same state, same launch")
+            counts.insert(launched)
+        }
+        XCTAssertTrue(counts.contains(0))
+        XCTAssertTrue(counts.contains(where: { $0 >= 6 }))
+    }
+
+    func testLauncherStillTakesPendingDrawPenaltyNormally() throws {
+        var s = state(rules: .preset(.attack), hands: [
+            [UnoCard(id: "a1", color: .blue, rank: .one)],
+            [UnoCard(id: "b1", color: .green, rank: .one)],
+        ])
+        s.pendingDrawCount = 2
+        s.drawPile = (0..<5).map { UnoCard(id: "p\($0)", color: .yellow, rank: .two) }
+        s = try UnoEngine.apply(.draw, from: a, to: s)
+        XCTAssertEqual(s.players[0].hand.count, 3)
+        XCTAssertNil(s.lastLaunch)
+    }
+
+    func testExpressDeckAndHandSize() {
+        let deck = UnoDeckFactory.expressDeck()
+        XCTAssertEqual(deck.count, 56)
+        XCTAssertEqual(Set(deck.map(\.id)).count, 56)
+        XCTAssertEqual(deck.filter(\.rank.isAction).count, 28)
+
+        let seats = [a, b, c].enumerated().map { Seat(playerId: $1, displayName: $1.rawValue, seatIndex: $0) }
+        let s = UnoEngine.setup(players: seats, teams: nil, ruleSet: .preset(.express), seed: 3)
+        XCTAssertTrue(s.players.allSatisfy { $0.hand.count == 5 })
+        XCTAssertEqual(s.players.count * 5 + s.drawPile.count + s.discardPile.count, 56)
     }
 
     func testTeamsFallBackToFreeForAllWithOddPlayers() {
@@ -140,7 +250,7 @@ final class RuleVariantTests: XCTestCase {
 
     func testAllWildHiddenFromPicker() {
         XCTAssertFalse(UnoPreset.selectable.contains(.allWild))
-        XCTAssertEqual(UnoPreset.selectable, [.classic, .flip, .noMercy, .attack, .teams, .sevenO, .custom])
+        XCTAssertEqual(UnoPreset.selectable, [.classic, .flip, .noMercy, .attack, .teams, .sevenO, .express, .custom])
     }
 
     func testJoinSeatsMemberAndHostTransfer() throws {

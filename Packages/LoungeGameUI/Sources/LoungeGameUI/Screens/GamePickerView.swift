@@ -58,15 +58,17 @@ public struct GamePickerView: View {
                         .padding(.top, 4)
                     }
 
-                    Text("Draw mode")
-                        .font(.headline)
-                        .padding(.top, 6)
-                    Picker("Draw mode", selection: $model.selectedDrawMode) {
-                        ForEach(UnoDrawMode.allCases, id: \.self) { mode in
-                            Text(mode.displayTitle).tag(mode)
+                    if model.selectedPreset != .attack {
+                        Text("Draw mode")
+                            .font(.headline)
+                            .padding(.top, 6)
+                        Picker("Draw mode", selection: $model.selectedDrawMode) {
+                            ForEach(UnoDrawMode.allCases, id: \.self) { mode in
+                                Text(mode.displayTitle).tag(mode)
+                            }
                         }
+                        .pickerStyle(.menu)
                     }
-                    .pickerStyle(.menu)
                 }
 
                 Button {

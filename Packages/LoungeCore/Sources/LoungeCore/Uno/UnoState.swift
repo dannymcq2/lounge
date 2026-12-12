@@ -43,9 +43,23 @@ public struct UnoState: Codable, Sendable, Equatable {
     public var seed: UInt64
     /// Partner groups when `ruleSet.teamPlay` is on; empty for free-for-all.
     public var teams: [[PlayerID]] = []
+    /// Teams: the current player already passed a card this turn.
+    public var passedThisTurn: Bool = false
+    /// Most recent launcher result (Attack), for clients to animate.
+    public var lastLaunch: UnoLaunch?
 
     public func teamIndex(of playerId: PlayerID) -> Int? {
         teams.firstIndex(where: { $0.contains(playerId) })
+    }
+
+    public func partner(of playerId: PlayerID) -> PlayerID? {
+        guard let team = teamIndex(of: playerId) else { return nil }
+        return teams[team].first(where: { $0 != playerId })
+    }
+
+    /// Teams only: a player who emptied their hand sits out until their partner also goes out.
+    public func isOut(_ index: Int) -> Bool {
+        !teams.isEmpty && players[index].hand.isEmpty
     }
 
     public var currentPlayerId: PlayerID? {
@@ -55,5 +69,18 @@ public struct UnoState: Codable, Sendable, Equatable {
 
     public var discardTop: UnoCard? {
         discardPile.last
+    }
+}
+
+public struct UnoLaunch: Codable, Sendable, Equatable {
+    public var playerId: PlayerID
+    public var count: Int
+    /// Increments every launch so repeated identical results still read as new.
+    public var sequence: Int
+
+    public init(playerId: PlayerID, count: Int, sequence: Int) {
+        self.playerId = playerId
+        self.count = count
+        self.sequence = sequence
     }
 }

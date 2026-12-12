@@ -60,7 +60,7 @@ public struct SeatChip: View {
             HStack(spacing: 6) {
                 TrophyBadge(wins: wins, compact: true)
                 if let handCount {
-                    Text("\(handCount) cards")
+                    Text(handCount == 0 ? "Out" : handCount == 1 ? "1 card" : "\(handCount) cards")
                         .font(.caption2.monospacedDigit())
                         .foregroundStyle(.secondary)
                         .lineLimit(1)

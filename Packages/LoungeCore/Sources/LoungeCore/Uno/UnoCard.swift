@@ -70,4 +70,33 @@ public enum UnoDeckFactory {
         }
         return cards
     }
+
+    /// 56 cards: per color 1–7, two skips, one reverse, two draw twos; plus four wilds and four wild draw fours.
+    /// Half the deck is action cards (vs. about 30% in the standard deck).
+    public static func expressDeck() -> [UnoCard] {
+        var cards: [UnoCard] = []
+        for color in UnoColor.allCases {
+            for rank in [UnoRank.one, .two, .three, .four, .five, .six, .seven] {
+                cards.append(UnoCard(id: "x-\(color.rawValue)-\(rank.rawValue)", color: color, rank: rank))
+            }
+            for (rank, copies) in [(UnoRank.skip, 2), (.reverse, 1), (.drawTwo, 2)] {
+                for copy in 1...copies {
+                    cards.append(UnoCard(id: "x-\(color.rawValue)-\(rank.rawValue)-\(copy)", color: color, rank: rank))
+                }
+            }
+        }
+        for copy in 1...4 {
+            cards.append(UnoCard(id: "x-wild-\(copy)", color: nil, rank: .wild))
+            cards.append(UnoCard(id: "x-wild4-\(copy)", color: nil, rank: .wildDrawFour))
+        }
+        return cards
+    }
+
+    public static func deck(_ kind: UnoDeckKind) -> [UnoCard] {
+        switch kind {
+        case .standard: return standardDeck()
+        case .express: return expressDeck()
+        case .allWild: return (1...80).map { UnoCard(id: "aw-\($0)", color: nil, rank: .wild) }
+        }
+    }
 }

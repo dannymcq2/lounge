@@ -67,6 +67,8 @@ public final class LocalTableModel {
     public var nameError: String?
     /// One-line table event, e.g. a mock jumping in.
     public var tableNotice: String?
+    /// Attack: this player's launcher result, shown before the turn moves on.
+    public var launchReveal: UnoLaunch?
 
     /// When true, non-human seats auto-play after a short delay. The switch is shown only in testing builds.
     public var useMockOpponents: Bool = true
@@ -137,7 +139,7 @@ public final class LocalTableModel {
         guard phase == .playing,
               let unoState,
               viewingAs == playerId,
-              unoState.currentPlayerId == playerId else {
+              unoState.currentPlayerId == playerId || launchReveal?.playerId == playerId else {
             return []
         }
         return UnoEngine.privateView(for: playerId, in: unoState).hand
@@ -157,6 +159,7 @@ public final class LocalTableModel {
         phase = .lobby
         unoState = nil
         tableNotice = nil
+        launchReveal = nil
     }
 
     // MARK: - Host
@@ -167,6 +170,7 @@ public final class LocalTableModel {
         stopTimers()
         unoState = nil
         tableNotice = nil
+        launchReveal = nil
         phase = .results
     }
 
@@ -279,6 +283,7 @@ public final class LocalTableModel {
         selectedGame = game
         lastRuleSets[game] = rules
         tableNotice = nil
+        launchReveal = nil
 
         if matchCount > 0, seatShuffleInterval > 0, matchCount % seatShuffleInterval == 0 {
             var order = Array(players.indices)
@@ -308,7 +313,13 @@ public final class LocalTableModel {
             return
         }
         stopMockTimer()
-        if player.isHuman || !useMockOpponents {
+        let mockControlled = !player.isHuman && useMockOpponents
+        if phase == .playing, viewingAs == playerId {
+            // Same player keeps the turn (passed a card, or still drawing): no pass gate.
+            if mockControlled { scheduleMockMove(for: playerId) }
+            return
+        }
+        if !mockControlled {
             viewingAs = nil
             phase = .passGate(playerId)
         } else {
@@ -328,15 +339,38 @@ public final class LocalTableModel {
 
     public func applyUnoAction(_ action: UnoAction) {
         guard var state = unoState, let viewer = viewingAs else { return }
+        let previousLaunch = state.lastLaunch
         do {
             state = try UnoEngine.apply(action, from: viewer, to: state)
             unoState = state
             errorMessage = nil
             tableNotice = nil
-            continueAfterMove()
+            if let launch = state.lastLaunch, launch != previousLaunch {
+                // Hold the turn change until the launcher animation finishes.
+                launchReveal = launch
+            } else {
+                continueAfterMove()
+            }
         } catch {
             errorMessage = "That move isn’t allowed."
         }
+    }
+
+    public func finishLaunchReveal() {
+        guard launchReveal != nil else { return }
+        launchReveal = nil
+        continueAfterMove()
+    }
+
+    /// Teams: the partner's hand, visible only while this player's own hand is.
+    public var activePartnerHand: [UnoCard]? {
+        guard let viewingAs, let unoState, !visibleHand(for: viewingAs).isEmpty else { return nil }
+        return UnoEngine.privateView(for: viewingAs, in: unoState).partnerHand
+    }
+
+    public var activePartner: LocalPlayer? {
+        guard let viewingAs, let partner = unoState?.partner(of: viewingAs) else { return nil }
+        return players.first(where: { $0.playerId == partner })
     }
 
     private func continueAfterMove() {
@@ -391,9 +425,14 @@ public final class LocalTableModel {
             if case .play = $0 { return true }
             return false
         }) ?? legal.first ?? .draw
+        let previousLaunch = state.lastLaunch
         do {
             state = try UnoEngine.apply(action, from: playerId, to: state)
             unoState = state
+            if let launch = state.lastLaunch, launch != previousLaunch,
+               let name = players.first(where: { $0.playerId == playerId })?.displayName {
+                tableNotice = "\(name) hit the launcher: \(launch.count == 1 ? "1 card" : "\(launch.count) cards")"
+            }
             continueAfterMove()
         } catch {
             // Fall through
