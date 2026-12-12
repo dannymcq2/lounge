@@ -64,7 +64,7 @@ public struct VoteLobbyView: View {
         }
         .padding(20)
         .onAppear {
-            guard BuildChannel.isTesting, model.useMockOpponents else { return }
+            guard model.useMockOpponents else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
                 guard model.phase == .voting, model.votes.isEmpty else { return }
                 for player in model.players where !player.isHuman {

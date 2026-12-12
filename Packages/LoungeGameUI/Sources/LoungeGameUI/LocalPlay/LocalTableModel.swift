@@ -68,8 +68,8 @@ public final class LocalTableModel {
     /// One-line table event, e.g. a mock jumping in.
     public var tableNotice: String?
 
-    /// When true, non-human seats auto-play after a short delay. Shown only in testing builds.
-    public var useMockOpponents: Bool = BuildChannel.isTesting
+    /// When true, non-human seats auto-play after a short delay. The switch is shown only in testing builds.
+    public var useMockOpponents: Bool = true
 
     public var alwaysHostOnJoin: Bool = DeveloperSettings.alwaysHostOnJoin {
         didSet { DeveloperSettings.alwaysHostOnJoin = alwaysHostOnJoin }
