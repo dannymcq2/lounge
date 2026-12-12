@@ -96,6 +96,49 @@ public struct Session: Codable, Sendable, Equatable {
         members[idx].profile.displayName = validated
     }
 
+    /// `claimHost` comes from the testing-only "Always host when I join" setting; production servers must ignore it.
+    @discardableResult
+    public mutating func join(_ member: SessionMember, claimHost: Bool = false) -> [SessionEvent] {
+        var events: [SessionEvent] = []
+        if let idx = members.firstIndex(where: { $0.playerId == member.playerId }) {
+            members[idx].isConnected = true
+        } else {
+            var seated = member
+            let taken = Set(members.compactMap(\.seatIndex))
+            let seatIndex = seated.seatIndex.flatMap { taken.contains($0) ? nil : $0 }
+                ?? (0...).first(where: { !taken.contains($0) })!
+            seated.seatIndex = seatIndex
+            seated.marker = SeatMarker.marker(forSeatIndex: seatIndex)
+            members.append(seated)
+            events.append(.memberJoined(
+                playerId: seated.playerId,
+                displayName: seated.displayName,
+                seatIndex: seatIndex,
+                marker: seated.marker
+            ))
+        }
+        if claimHost, hostId != member.playerId {
+            hostId = member.playerId
+            events.append(.hostTransferred(newHostId: member.playerId))
+        }
+        return events
+    }
+
+    public mutating func transferHost(from currentHost: PlayerID, to newHost: PlayerID) throws -> SessionEvent {
+        guard currentHost == hostId else { throw GameEngineError.illegalAction }
+        guard members.contains(where: { $0.playerId == newHost }) else { throw GameEngineError.playerNotInGame }
+        hostId = newHost
+        return .hostTransferred(newHostId: newHost)
+    }
+
+    /// Host ends the active match. Phase moves to `.results` so clients can show the board / leave.
+    public mutating func endGame(from host: PlayerID) throws -> SessionEvent {
+        guard host == hostId else { throw GameEngineError.illegalAction }
+        guard phase == .playing || phase == .voting else { throw GameEngineError.illegalAction }
+        phase = .results
+        return .gameEnded(byHostId: host)
+    }
+
     public func seats() -> [Seat] {
         members.compactMap { member in
             guard let seatIndex = member.seatIndex else { return nil }

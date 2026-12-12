@@ -24,6 +24,21 @@ where Public: Equatable, Private: Equatable {
     }
 }
 
+/// Client → server join. `claimHost` is only set by testing builds; production servers must ignore it.
+public struct JoinSessionRequest: Codable, Sendable, Equatable {
+    public var sessionId: SessionID
+    public var inviteToken: String?
+    public var profile: PlayerProfile
+    public var claimHost: Bool
+
+    public init(sessionId: SessionID, inviteToken: String?, profile: PlayerProfile, claimHost: Bool = false) {
+        self.sessionId = sessionId
+        self.inviteToken = inviteToken
+        self.profile = profile
+        self.claimHost = claimHost
+    }
+}
+
 /// Invite URL allowlist — session join only, never card data.
 public enum InvitePayload {
     public static let allowedQueryKeys: Set<String> = ["sessionId", "inviteToken"]

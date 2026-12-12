@@ -7,12 +7,14 @@ public enum SessionEvent: Codable, Sendable, Equatable {
     case memberJoined(playerId: PlayerID, displayName: String, seatIndex: Int, marker: SeatMarker)
     case memberLeft(playerId: PlayerID)
     case hostTransferred(newHostId: PlayerID)
+    /// Host ended the match early via `SessionAction.endGame`.
+    case gameEnded(byHostId: PlayerID)
     case phaseChanged(SessionPhase)
     case voteUpdated(VoteState)
     case chat(ChatMessage)
 
     private enum CodingKeys: String, CodingKey {
-        case type, playerId, displayName, seatIndex, marker, newHostId, phase, vote, chat
+        case type, playerId, displayName, seatIndex, marker, newHostId, byHostId, phase, vote, chat
     }
 
     private enum Kind: String, Codable {
@@ -20,6 +22,7 @@ public enum SessionEvent: Codable, Sendable, Equatable {
         case memberJoined
         case memberLeft
         case hostTransferred
+        case gameEnded
         case phaseChanged
         case voteUpdated
         case chat
@@ -44,6 +47,9 @@ public enum SessionEvent: Codable, Sendable, Equatable {
         case .hostTransferred(let newHostId):
             try c.encode(Kind.hostTransferred, forKey: .type)
             try c.encode(newHostId, forKey: .newHostId)
+        case .gameEnded(let byHostId):
+            try c.encode(Kind.gameEnded, forKey: .type)
+            try c.encode(byHostId, forKey: .byHostId)
         case .phaseChanged(let phase):
             try c.encode(Kind.phaseChanged, forKey: .type)
             try c.encode(phase, forKey: .phase)
@@ -76,6 +82,8 @@ public enum SessionEvent: Codable, Sendable, Equatable {
             self = .memberLeft(playerId: try c.decode(PlayerID.self, forKey: .playerId))
         case .hostTransferred:
             self = .hostTransferred(newHostId: try c.decode(PlayerID.self, forKey: .newHostId))
+        case .gameEnded:
+            self = .gameEnded(byHostId: try c.decode(PlayerID.self, forKey: .byHostId))
         case .phaseChanged:
             self = .phaseChanged(try c.decode(SessionPhase.self, forKey: .phase))
         case .voteUpdated:

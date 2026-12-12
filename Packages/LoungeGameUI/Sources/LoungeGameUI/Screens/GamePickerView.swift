@@ -13,7 +13,7 @@ public struct GamePickerView: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Choose a game")
                     .font(.title2.weight(.bold))
-                Text("Uno is available now. More games unlock in later milestones.")
+                Text("Uno is available now. More games coming soon.")
                     .foregroundStyle(.secondary)
 
                 gameCard(
@@ -25,7 +25,7 @@ public struct GamePickerView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Preset")
                         .font(.headline)
-                    ForEach(UnoPreset.allCases, id: \.self) { preset in
+                    ForEach(UnoPreset.selectable, id: \.self) { preset in
                         Button {
                             model.selectedPreset = preset
                         } label: {
@@ -47,6 +47,15 @@ public struct GamePickerView: View {
                             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
                         .buttonStyle(.plain)
+                    }
+
+                    if model.selectedPreset == .custom {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Toggle("Stacking", isOn: $model.customStacking)
+                            Toggle("Seven-O", isOn: $model.customSevenO)
+                            Toggle("Jump-In", isOn: $model.customJumpIn)
+                        }
+                        .padding(.top, 4)
                     }
 
                     Text("Draw mode")

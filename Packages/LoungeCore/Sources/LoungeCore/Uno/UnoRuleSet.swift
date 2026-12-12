@@ -14,9 +14,16 @@ public enum UnoPreset: String, Codable, Sendable, CaseIterable {
     case flip
     case noMercy
     case attack
+    case teams
+    case sevenO
+    /// Not selectable until wild action cards (skip, draw 2, reverse, forced swap) exist.
     case allWild
-    case minimalista
     case custom
+
+    /// Presets offered in the game picker.
+    public static var selectable: [UnoPreset] {
+        [.classic, .flip, .noMercy, .attack, .teams, .sevenO, .custom]
+    }
 }
 
 public struct UnoRuleSet: Codable, Sendable, Equatable {
@@ -27,6 +34,12 @@ public struct UnoRuleSet: Codable, Sendable, Equatable {
     public var allowStackWildDrawFour: Bool
     public var forcePlayAfterDraw: Bool
     public var allWildDeck: Bool
+    /// Playing a 7 swaps hands with a chosen player; playing a 0 passes every hand along the direction of play.
+    public var sevenO: Bool
+    /// A player holding a card identical (color and rank) to the top discard may play it out of turn.
+    public var jumpIn: Bool
+    /// Partners sit opposite each other (4 or 6 players); a partner going out wins for the team.
+    public var teamPlay: Bool
 
     public init(
         preset: UnoPreset = .classic,
@@ -35,7 +48,10 @@ public struct UnoRuleSet: Codable, Sendable, Equatable {
         allowStackDrawTwo: Bool = false,
         allowStackWildDrawFour: Bool = false,
         forcePlayAfterDraw: Bool = false,
-        allWildDeck: Bool = false
+        allWildDeck: Bool = false,
+        sevenO: Bool = false,
+        jumpIn: Bool = false,
+        teamPlay: Bool = false
     ) {
         self.preset = preset
         self.drawMode = drawMode
@@ -44,6 +60,13 @@ public struct UnoRuleSet: Codable, Sendable, Equatable {
         self.allowStackWildDrawFour = allowStackWildDrawFour
         self.forcePlayAfterDraw = forcePlayAfterDraw
         self.allWildDeck = allWildDeck
+        self.sevenO = sevenO
+        self.jumpIn = jumpIn
+        self.teamPlay = teamPlay
+    }
+
+    public var allowsStacking: Bool {
+        allowStackDrawTwo || allowStackWildDrawFour
     }
 
     public static func preset(_ kind: UnoPreset, drawMode: UnoDrawMode = .drawOne) -> UnoRuleSet {
@@ -61,12 +84,30 @@ public struct UnoRuleSet: Codable, Sendable, Equatable {
             )
         case .attack:
             return UnoRuleSet(preset: .attack, drawMode: .drawUntilMatchOptional)
+        case .teams:
+            return UnoRuleSet(preset: .teams, drawMode: drawMode, teamPlay: true)
+        case .sevenO:
+            return UnoRuleSet(preset: .sevenO, drawMode: drawMode, sevenO: true)
         case .allWild:
             return UnoRuleSet(preset: .allWild, drawMode: drawMode, allWildDeck: true)
-        case .minimalista:
-            return UnoRuleSet(preset: .minimalista, drawMode: .drawOne, startingHandSize: 5)
         case .custom:
             return UnoRuleSet(preset: .custom, drawMode: drawMode)
         }
+    }
+
+    public static func custom(
+        drawMode: UnoDrawMode,
+        stacking: Bool,
+        sevenO: Bool,
+        jumpIn: Bool
+    ) -> UnoRuleSet {
+        UnoRuleSet(
+            preset: .custom,
+            drawMode: drawMode,
+            allowStackDrawTwo: stacking,
+            allowStackWildDrawFour: stacking,
+            sevenO: sevenO,
+            jumpIn: jumpIn
+        )
     }
 }

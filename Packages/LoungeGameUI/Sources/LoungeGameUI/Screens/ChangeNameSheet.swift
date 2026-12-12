@@ -5,6 +5,7 @@ public struct ChangeNameSheet: View {
     @Bindable var model: LocalTableModel
     var playerId: PlayerID
     @Environment(\.dismiss) private var dismiss
+    @FocusState private var nameFocused: Bool
 
     public init(model: LocalTableModel, playerId: PlayerID) {
         self.model = model
@@ -15,12 +16,22 @@ public struct ChangeNameSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Display name", text: $model.nameDraft)
-                        .textInputAutocapitalization(.words)
-                        .autocorrectionDisabled()
-                    Text("Max \(DisplayName.maxLength) characters. Wins stay on your seat, not your name.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                    HStack(spacing: 8) {
+                        TextField("Display name", text: $model.nameDraft)
+                            .textInputAutocapitalization(.words)
+                            .autocorrectionDisabled()
+                            .focused($nameFocused)
+                        if !model.nameDraft.isEmpty {
+                            Button {
+                                model.nameDraft = ""
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Clear name")
+                        }
+                    }
                     if let nameError = model.nameError {
                         Text(nameError)
                             .font(.footnote)
@@ -44,6 +55,7 @@ public struct ChangeNameSheet: View {
             .onAppear {
                 model.nameDraft = model.players.first(where: { $0.playerId == playerId })?.displayName ?? ""
                 model.nameError = nil
+                nameFocused = true
             }
         }
     }

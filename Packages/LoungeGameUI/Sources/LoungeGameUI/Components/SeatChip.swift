@@ -8,6 +8,8 @@ public struct SeatChip: View {
     public var isActive: Bool
     public var handCount: Int?
     public var compact: Bool
+    public var isHost: Bool
+    public var teamLabel: String?
 
     public init(
         name: String,
@@ -15,7 +17,9 @@ public struct SeatChip: View {
         wins: Int,
         isActive: Bool,
         handCount: Int? = nil,
-        compact: Bool = false
+        compact: Bool = false,
+        isHost: Bool = false,
+        teamLabel: String? = nil
     ) {
         self.name = name
         self.marker = marker
@@ -23,6 +27,8 @@ public struct SeatChip: View {
         self.isActive = isActive
         self.handCount = handCount
         self.compact = compact
+        self.isHost = isHost
+        self.teamLabel = teamLabel
     }
 
     public var body: some View {
@@ -35,7 +41,21 @@ public struct SeatChip: View {
                     .font(compact ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
+                if isHost {
+                    Image(systemName: "crown.fill")
+                        .font(.caption2)
+                        .foregroundStyle(SeatMarker.gold.color)
+                        .accessibilityLabel("Host")
+                }
                 Spacer(minLength: 0)
+                if let teamLabel {
+                    Text(teamLabel)
+                        .font(.caption2.weight(.bold))
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(.secondary.opacity(0.25), in: Capsule())
+                        .accessibilityLabel("Team \(teamLabel)")
+                }
             }
             HStack(spacing: 6) {
                 TrophyBadge(wins: wins, compact: true)

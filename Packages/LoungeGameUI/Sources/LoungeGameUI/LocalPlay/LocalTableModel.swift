@@ -49,6 +49,9 @@ public final class LocalTableModel {
     public var selectedGame: GameID = .uno
     public var selectedPreset: UnoPreset = .classic
     public var selectedDrawMode: UnoDrawMode = .drawOne
+    public var customStacking: Bool = false
+    public var customSevenO: Bool = false
+    public var customJumpIn: Bool = false
     public var voteCountdownSeconds: Int = 15
     public var voteOptions: [GameID] = []
     public var votes: [PlayerID: GameID] = [:]
@@ -62,9 +65,15 @@ public final class LocalTableModel {
     public var errorMessage: String?
     public var nameDraft: String = ""
     public var nameError: String?
+    /// One-line table event, e.g. a mock jumping in.
+    public var tableNotice: String?
 
-    /// When true, non-human seats auto-play after a short delay.
-    public var useMockOpponents: Bool = true
+    /// When true, non-human seats auto-play after a short delay. Shown only in testing builds.
+    public var useMockOpponents: Bool = BuildChannel.isTesting
+
+    public var alwaysHostOnJoin: Bool = DeveloperSettings.alwaysHostOnJoin {
+        didSet { DeveloperSettings.alwaysHostOnJoin = alwaysHostOnJoin }
+    }
 
     private var voteTimer: Timer?
     private var mockTimer: Timer?
@@ -92,6 +101,14 @@ public final class LocalTableModel {
 
     public var humanPlayer: LocalPlayer? {
         players.first(where: \.isHuman)
+    }
+
+    public var hostPlayer: LocalPlayer? {
+        players.first(where: { $0.playerId == hostId })
+    }
+
+    public func isHost(_ playerId: PlayerID) -> Bool {
+        playerId == hostId
     }
 
     public var seats: [Seat] {
@@ -143,6 +160,39 @@ public final class LocalTableModel {
         stopTimers()
         phase = .lobby
         unoState = nil
+        tableNotice = nil
+        // Returning to the lobby stands in for rejoining until M3a sessions exist.
+        if DeveloperSettings.alwaysHostOnJoin, let human = humanPlayer {
+            hostId = human.playerId
+        }
+    }
+
+    // MARK: - Host
+
+    /// Host ends the current match without recording a win (mirrors `SessionAction.endGame`).
+    public func endGame() {
+        guard let human = humanPlayer, isHost(human.playerId) else { return }
+        stopTimers()
+        unoState = nil
+        tableNotice = nil
+        phase = .results
+    }
+
+    public func transferHost(to playerId: PlayerID) {
+        guard let human = humanPlayer, isHost(human.playerId) else { return }
+        guard players.contains(where: { $0.playerId == playerId }) else { return }
+        hostId = playerId
+    }
+
+    /// Join payload for online play (M3a). Claims host only when the testing-build setting is on.
+    public func makeJoinRequest(sessionId: SessionID, inviteToken: String?) -> JoinSessionRequest? {
+        guard let human = humanPlayer else { return nil }
+        return JoinSessionRequest(
+            sessionId: sessionId,
+            inviteToken: inviteToken,
+            profile: PlayerProfile(playerId: human.playerId, displayName: human.displayName, trophies: human.trophies),
+            claimHost: DeveloperSettings.alwaysHostOnJoin
+        )
     }
 
     // MARK: - Names
@@ -224,10 +274,26 @@ public final class LocalTableModel {
 
     // MARK: - Match
 
+    public var selectedRuleSet: UnoRuleSet {
+        guard selectedPreset == .custom else {
+            return UnoRuleSet.preset(selectedPreset, drawMode: selectedDrawMode)
+        }
+        return UnoRuleSet.custom(
+            drawMode: selectedDrawMode,
+            stacking: customStacking,
+            sevenO: customSevenO,
+            jumpIn: customJumpIn
+        )
+    }
+
     public func beginMatch(game: GameID = .uno) {
+        startMatch(game: game, rules: selectedRuleSet)
+    }
+
+    private func startMatch(game: GameID, rules: UnoRuleSet) {
         selectedGame = game
-        let rules = lastRuleSets[game] ?? UnoRuleSet.preset(selectedPreset, drawMode: selectedDrawMode)
         lastRuleSets[game] = rules
+        tableNotice = nil
 
         if matchCount > 0, seatShuffleInterval > 0, matchCount % seatShuffleInterval == 0 {
             var order = Array(players.indices)
@@ -247,7 +313,7 @@ public final class LocalTableModel {
     }
 
     public func playAgain() {
-        beginMatch(game: selectedGame)
+        startMatch(game: selectedGame, rules: lastRuleSets[selectedGame] ?? selectedRuleSet)
     }
 
     private func enterTurn(for playerId: PlayerID?) {
@@ -281,14 +347,35 @@ public final class LocalTableModel {
             state = try UnoEngine.apply(action, from: viewer, to: state)
             unoState = state
             errorMessage = nil
-            if UnoEngine.isFinished(state) {
-                finishMatch()
-            } else {
-                enterTurn(for: state.currentPlayerId)
-            }
+            tableNotice = nil
+            continueAfterMove()
         } catch {
             errorMessage = "That move isn’t allowed."
         }
+    }
+
+    private func continueAfterMove() {
+        guard let state = unoState else { return }
+        if UnoEngine.isFinished(state) {
+            finishMatch()
+        } else if performMockJumpIn() {
+            continueAfterMove()
+        } else {
+            enterTurn(for: state.currentPlayerId)
+        }
+    }
+
+    /// Hands are hidden off-turn in pass-and-play, so only mocks can jump in locally.
+    private func performMockJumpIn() -> Bool {
+        guard useMockOpponents, let state = unoState, state.ruleSet.jumpIn else { return false }
+        for player in players where !player.isHuman && player.playerId != state.currentPlayerId {
+            guard let action = UnoEngine.legalActions(for: player.playerId, in: state).first,
+                  let next = try? UnoEngine.apply(action, from: player.playerId, to: state) else { continue }
+            unoState = next
+            tableNotice = "\(player.displayName) jumped in!"
+            return true
+        }
+        return false
     }
 
     private func finishMatch() {
@@ -322,11 +409,7 @@ public final class LocalTableModel {
         do {
             state = try UnoEngine.apply(action, from: playerId, to: state)
             unoState = state
-            if UnoEngine.isFinished(state) {
-                finishMatch()
-            } else {
-                enterTurn(for: state.currentPlayerId)
-            }
+            continueAfterMove()
         } catch {
             // Fall through
         }

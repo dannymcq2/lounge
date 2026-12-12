@@ -7,6 +7,7 @@ public struct UnoPublicPlayer: Codable, Sendable, Equatable {
     public var marker: SeatMarker
     public var handCount: Int
     public var calledUno: Bool
+    public var teamIndex: Int?
 }
 
 public struct UnoPublicView: Codable, Sendable, Equatable {

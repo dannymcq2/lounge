@@ -41,6 +41,12 @@ public struct UnoState: Codable, Sendable, Equatable {
     public var winnerIds: [PlayerID]
     /// Server-only secret. Never encode into ClientEnvelope / views intentionally exposed to clients.
     public var seed: UInt64
+    /// Partner groups when `ruleSet.teamPlay` is on; empty for free-for-all.
+    public var teams: [[PlayerID]] = []
+
+    public func teamIndex(of playerId: PlayerID) -> Int? {
+        teams.firstIndex(where: { $0.contains(playerId) })
+    }
 
     public var currentPlayerId: PlayerID? {
         guard players.indices.contains(currentPlayerIndex) else { return nil }

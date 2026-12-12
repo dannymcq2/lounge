@@ -5,9 +5,15 @@ import LoungeCore
 public struct RootFlowView: View {
     @State private var model: LocalTableModel
     var compact: Bool
+    var onRequestExpand: (() -> Void)?
 
-    public init(compact: Bool = false, model: LocalTableModel? = nil) {
+    public init(
+        compact: Bool = false,
+        model: LocalTableModel? = nil,
+        onRequestExpand: (() -> Void)? = nil
+    ) {
         self.compact = compact
+        self.onRequestExpand = onRequestExpand
         _model = State(initialValue: model ?? LocalTableModel())
     }
 
@@ -15,16 +21,36 @@ public struct RootFlowView: View {
         ZStack {
             model.currentBackground.gradient
                 .ignoresSafeArea()
-            content
-                .foregroundStyle(model.currentBackground.prefersLightContent ? Color.white : Color.primary)
+            Group {
+                if compact {
+                    compactStart
+                } else {
+                    content
+                }
+            }
+            .foregroundStyle(model.currentBackground.prefersLightContent ? Color.white : Color.primary)
         }
+    }
+
+    /// The Messages compact panel only offers a way into the expanded view.
+    private var compactStart: some View {
+        Button {
+            onRequestExpand?()
+        } label: {
+            Text(model.phase == .lobby ? "Start a game" : "Back to game")
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+        }
+        .buttonStyle(.borderedProminent)
+        .padding(.horizontal, 24)
     }
 
     @ViewBuilder
     private var content: some View {
         switch model.phase {
         case .lobby:
-            LobbyView(model: model, compact: compact)
+            LobbyView(model: model)
         case .gamePicker:
             GamePickerView(model: model)
         case .voting:
@@ -32,7 +58,7 @@ public struct RootFlowView: View {
         case .passGate(let playerId):
             PassGateView(model: model, playerId: playerId)
         case .playing:
-            UnoGameView(model: model, compact: compact)
+            UnoGameView(model: model)
         case .results:
             ResultsView(model: model)
         case .settings:

@@ -1,14 +1,15 @@
 import Foundation
 
 public enum UnoAction: Codable, Sendable, Equatable {
-    case play(cardId: String, chosenColor: UnoColor?)
+    /// `swapWith` is the hand-swap target when playing a 7 under Seven-O.
+    case play(cardId: String, chosenColor: UnoColor?, swapWith: PlayerID? = nil)
     case draw
     case stopDrawing
     case pass
     case callUno
 
     private enum CodingKeys: String, CodingKey {
-        case type, cardId, chosenColor
+        case type, cardId, chosenColor, swapWith
     }
 
     private enum Kind: String, Codable {
@@ -18,10 +19,11 @@ public enum UnoAction: Codable, Sendable, Equatable {
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         switch self {
-        case .play(let cardId, let chosenColor):
+        case .play(let cardId, let chosenColor, let swapWith):
             try c.encode(Kind.play, forKey: .type)
             try c.encode(cardId, forKey: .cardId)
             try c.encodeIfPresent(chosenColor, forKey: .chosenColor)
+            try c.encodeIfPresent(swapWith, forKey: .swapWith)
         case .draw:
             try c.encode(Kind.draw, forKey: .type)
         case .stopDrawing:
@@ -39,7 +41,8 @@ public enum UnoAction: Codable, Sendable, Equatable {
         case .play:
             self = .play(
                 cardId: try c.decode(String.self, forKey: .cardId),
-                chosenColor: try c.decodeIfPresent(UnoColor.self, forKey: .chosenColor)
+                chosenColor: try c.decodeIfPresent(UnoColor.self, forKey: .chosenColor),
+                swapWith: try c.decodeIfPresent(PlayerID.self, forKey: .swapWith)
             )
         case .draw:
             self = .draw

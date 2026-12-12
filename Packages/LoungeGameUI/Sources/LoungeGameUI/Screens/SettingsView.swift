@@ -21,9 +21,6 @@ public struct SettingsView: View {
                             TrophyBadge(wins: human.trophies.totalWins, compact: true)
                         }
                         Button("Change name") { showNameSheet = true }
-                        Text("Name is only a label. Wins stay with your player ID on this phone.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
                     }
 
                     Section("Background") {
@@ -49,7 +46,28 @@ public struct SettingsView: View {
                 Section("Table") {
                     Stepper("Vote countdown: \(model.voteCountdownSeconds)s", value: $model.voteCountdownSeconds, in: 5...60)
                     Stepper("Seat shuffle every \(model.seatShuffleInterval) matches", value: $model.seatShuffleInterval, in: 1...6)
-                    Toggle("Mock opponents", isOn: $model.useMockOpponents)
+                    if BuildChannel.isTesting {
+                        Toggle("Mock opponents", isOn: $model.useMockOpponents)
+                    }
+                }
+
+                if BuildChannel.isTesting {
+                    Section("Developer") {
+                        Toggle("Always host when I join", isOn: $model.alwaysHostOnJoin)
+                        Text("Testing builds only. You take host back whenever you return to the lobby. Online joins ask for host once M3a ships.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                if let human = model.humanPlayer, model.isHost(human.playerId) {
+                    Section("Host") {
+                        ForEach(model.players.filter { $0.playerId != model.hostId }) { player in
+                            Button("Pass host to \(player.displayName)") {
+                                model.transferHost(to: player.playerId)
+                            }
+                        }
+                    }
                 }
 
                 Section {
