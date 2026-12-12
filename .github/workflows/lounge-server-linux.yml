@@ -1,0 +1,28 @@
+name: Lounge Server Linux
+
+on:
+  push:
+    branches: [main, 'm*', 'ui-*']
+    paths:
+      - 'Server/**'
+      - 'Packages/LoungeCore/**'
+      - '.github/workflows/lounge-server-linux.yml'
+  pull_request:
+    paths:
+      - 'Server/**'
+      - 'Packages/LoungeCore/**'
+      - '.github/workflows/lounge-server-linux.yml'
+
+jobs:
+  test-linux:
+    name: swift test (Linux)
+    runs-on: ubuntu-latest
+    container:
+      image: swift:6.0
+    defaults:
+      run:
+        working-directory: Server
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Lounge server tests
+        run: swift test --parallel
