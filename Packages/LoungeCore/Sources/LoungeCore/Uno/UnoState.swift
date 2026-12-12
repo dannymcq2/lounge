@@ -9,6 +9,8 @@ public struct UnoPlayerState: Codable, Sendable, Equatable {
     public var calledUno: Bool
     /// Mercy rule: reached the card limit and left the round.
     public var knockedOut: Bool
+    /// Flex: plays toward the next powered-up card, 0...UnoRuleSet.flexCharge.
+    public var flexCharge: Int = 0
 
     public init(
         playerId: PlayerID,
@@ -53,6 +55,8 @@ public struct UnoState: Codable, Sendable, Equatable {
     public var lastLaunch: UnoLaunch?
     /// Most recent color roulette: who turned cards over and how many they kept.
     public var lastRoulette: UnoLaunch?
+    /// Flip: the dark side is face up.
+    public var darkSide: Bool = false
 
     public func teamIndex(of playerId: PlayerID) -> Int? {
         teams.firstIndex(where: { $0.contains(playerId) })

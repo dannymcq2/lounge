@@ -9,6 +9,7 @@ public struct UnoPublicPlayer: Codable, Sendable, Equatable {
     public var calledUno: Bool
     public var teamIndex: Int?
     public var knockedOut: Bool
+    public var flexCharge: Int
 }
 
 public struct UnoPublicView: Codable, Sendable, Equatable {
@@ -29,6 +30,8 @@ public struct UnoPublicView: Codable, Sendable, Equatable {
     /// False for All Wild: no color to call or show.
     public var usesColors: Bool
     public var lastRoulette: UnoLaunch?
+    public var darkSide: Bool
+    public var usesFlex: Bool
 }
 
 public struct UnoPrivateView: Codable, Sendable, Equatable {

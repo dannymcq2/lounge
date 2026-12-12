@@ -19,7 +19,7 @@ public enum UnoEngine: GameEngine {
     ) -> UnoState {
         precondition(playerRange.contains(players.count), "Uno supports 2...6 players")
 
-        var deck = UnoDeckFactory.deck(ruleSet.deck)
+        var deck = UnoDeckFactory.deck(ruleSet.deck, seed: seed)
         SeededShuffle.shuffle(&deck, seed: seed)
 
         let ordered = players.sorted { $0.seatIndex < $1.seatIndex }
@@ -151,6 +151,14 @@ public enum UnoEngine: GameEngine {
         for card in playable {
             appendPlay(&actions, card: card, playerIndex: pIndex, in: state)
         }
+        if state.ruleSet.flex, state.players[pIndex].flexCharge >= UnoRuleSet.flexCharge {
+            for card in playable where isFlexable(card) {
+                let colors: [UnoColor?] = needsColor(card, in: state) ? UnoColor.allCases : [nil]
+                for color in colors {
+                    actions.append(.flexPlay(cardId: card.id, chosenColor: color))
+                }
+            }
+        }
         actions.append(.draw)
         if hand.count == 1 {
             actions.append(.callUno)
@@ -229,6 +237,11 @@ public enum UnoEngine: GameEngine {
                 try applyPlay(playerIndex: pIndex, cardId: cardId, chosenColor: chosenColor, swapWith: swapWith, state: next)
             )
 
+        case .flexPlay(let cardId, let chosenColor):
+            return settleMercy(
+                try applyPlay(playerIndex: pIndex, cardId: cardId, chosenColor: chosenColor, state: next, flexed: true)
+            )
+
         case .passCard(let cardId):
             guard let partner = next.partner(of: player),
                   let partnerIndex = next.players.firstIndex(where: { $0.playerId == partner }),
@@ -254,7 +267,8 @@ public enum UnoEngine: GameEngine {
                     handCount: $0.hand.count,
                     calledUno: $0.calledUno,
                     teamIndex: state.teamIndex(of: $0.playerId),
-                    knockedOut: $0.knockedOut
+                    knockedOut: $0.knockedOut,
+                    flexCharge: $0.flexCharge
                 )
             },
             currentPlayerId: state.currentPlayerId,
@@ -270,7 +284,9 @@ public enum UnoEngine: GameEngine {
             usesLauncher: state.ruleSet.launcher,
             lastLaunch: state.lastLaunch,
             usesColors: state.ruleSet.usesColors,
-            lastRoulette: state.lastRoulette
+            lastRoulette: state.lastRoulette,
+            darkSide: state.darkSide,
+            usesFlex: state.ruleSet.flex
         )
     }
 
@@ -312,6 +328,25 @@ public enum UnoEngine: GameEngine {
 
     public static func needsColor(_ card: UnoCard, in state: UnoState) -> Bool {
         card.isWild && state.ruleSet.usesColors
+    }
+
+    /// Flex power-ups: skip → skip everyone, reverse → reverse and skip, draw 2 / wild draw 4 → everyone
+    /// else draws, wild → wild and skip.
+    public static func isFlexable(_ card: UnoCard) -> Bool {
+        [.skip, .reverse, .drawTwo, .wild, .wildDrawFour].contains(card.rank)
+    }
+
+    /// Turns every card on the table over: hands, draw pile, and discard pile.
+    private static func flipTable(_ state: inout UnoState) {
+        state.darkSide.toggle()
+        for i in state.players.indices {
+            state.players[i].hand = state.players[i].hand.map { $0.flipped() }
+        }
+        state.drawPile = state.drawPile.map { $0.flipped() }
+        state.discardPile = state.discardPile.map { $0.flipped() }
+        if let color = state.discardTop?.color {
+            state.currentColor = color
+        }
     }
 
     private static func canStack(_ card: UnoCard, on top: UnoCard, in state: UnoState) -> Bool {
@@ -489,7 +524,8 @@ public enum UnoEngine: GameEngine {
         chosenColor: UnoColor?,
         swapWith: PlayerID? = nil,
         state: UnoState,
-        fromForcedDraw: Bool = false
+        fromForcedDraw: Bool = false,
+        flexed: Bool = false
     ) throws -> UnoState {
         var next = state
         guard let cardIndex = next.players[playerIndex].hand.firstIndex(where: { $0.id == cardId }) else {
@@ -532,6 +568,16 @@ public enum UnoEngine: GameEngine {
         }
         next.discardPile.append(card)
         next.isDrawing = false
+        if next.ruleSet.flex {
+            if flexed {
+                guard isFlexable(card), next.players[playerIndex].flexCharge >= UnoRuleSet.flexCharge else {
+                    throw GameEngineError.illegalAction
+                }
+                next.players[playerIndex].flexCharge = 0
+            } else {
+                next.players[playerIndex].flexCharge = min(UnoRuleSet.flexCharge, next.players[playerIndex].flexCharge + 1)
+            }
+        }
 
         if next.players[playerIndex].hand.count == 0 {
             let player = next.players[playerIndex].playerId
@@ -576,9 +622,38 @@ public enum UnoEngine: GameEngine {
             }
         }
 
+        if flexed {
+            switch card.rank {
+            case .skip:
+                next.passedThisTurn = false
+            case .reverse:
+                next.direction *= -1
+                advanceTurn(&next)
+                advanceTurn(&next)
+            case .wild:
+                advanceTurn(&next)
+                advanceTurn(&next)
+            default:
+                for other in next.players.indices where other != playerIndex && !next.isOut(other) {
+                    for _ in 0..<card.rank.drawValue {
+                        try drawOne(into: &next, playerIndex: other)
+                    }
+                }
+                advanceTurn(&next)
+            }
+            return next
+        }
+
         switch card.rank {
         case .skip, .wildSkip:
             advanceTurn(&next)
+            advanceTurn(&next)
+        case .flip:
+            flipTable(&next)
+            advanceTurn(&next)
+        case .wildDrawColor:
+            advanceTurn(&next)
+            spinRoulette(&next)
             advanceTurn(&next)
         case .skipEveryone:
             // Everyone else is skipped: the same player goes again.

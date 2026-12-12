@@ -18,6 +18,8 @@ public enum UnoDeckKind: String, Codable, Sendable {
     case noMercy
     /// Every card is wild (plain, skip, reverse, draw 2, draw 4, swap); colors don't matter.
     case allWild
+    /// 112 two-sided cards; a flip card turns everything to the other side.
+    case flip
 }
 
 public enum UnoPreset: String, Codable, Sendable, CaseIterable {
@@ -29,11 +31,12 @@ public enum UnoPreset: String, Codable, Sendable, CaseIterable {
     case sevenO
     case express
     case allWild
+    case flex
     case custom
 
     /// Presets offered in the game picker.
     public static var selectable: [UnoPreset] {
-        [.classic, .flip, .noMercy, .attack, .teams, .sevenO, .express, .allWild, .custom]
+        [.classic, .flip, .noMercy, .attack, .teams, .sevenO, .express, .allWild, .flex, .custom]
     }
 }
 
@@ -58,6 +61,11 @@ public struct UnoRuleSet: Codable, Sendable, Equatable {
     public var allowStackAnyDraw: Bool
     /// A player reaching this many cards is knocked out (their hand goes under the draw pile).
     public var mercyLimit: Int?
+    /// Each card played charges a meter; when full, an action card can be played powered up.
+    public var flex: Bool
+
+    /// Plays needed to fill the Flex meter.
+    public static let flexCharge = 3
 
     public init(
         preset: UnoPreset = .classic,
@@ -72,7 +80,8 @@ public struct UnoRuleSet: Codable, Sendable, Equatable {
         teamPlay: Bool = false,
         launcher: Bool = false,
         allowStackAnyDraw: Bool = false,
-        mercyLimit: Int? = nil
+        mercyLimit: Int? = nil,
+        flex: Bool = false
     ) {
         self.preset = preset
         self.drawMode = drawMode
@@ -87,6 +96,7 @@ public struct UnoRuleSet: Codable, Sendable, Equatable {
         self.launcher = launcher
         self.allowStackAnyDraw = allowStackAnyDraw
         self.mercyLimit = mercyLimit
+        self.flex = flex
     }
 
     public var allowsStacking: Bool {
@@ -101,7 +111,9 @@ public struct UnoRuleSet: Codable, Sendable, Equatable {
         case .classic:
             return UnoRuleSet(preset: .classic, drawMode: drawMode)
         case .flip:
-            return UnoRuleSet(preset: .flip, drawMode: drawMode)
+            return UnoRuleSet(preset: .flip, drawMode: drawMode, deck: .flip)
+        case .flex:
+            return UnoRuleSet(preset: .flex, drawMode: drawMode, flex: true)
         case .noMercy:
             return UnoRuleSet(
                 preset: .noMercy,

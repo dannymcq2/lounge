@@ -8,6 +8,7 @@ public struct SeatChip: View {
     public var isActive: Bool
     public var handCount: Int?
     public var knockedOut: Bool
+    public var flexReady: Bool
     public var compact: Bool
     public var isHost: Bool
     public var teamLabel: String?
@@ -19,6 +20,7 @@ public struct SeatChip: View {
         isActive: Bool,
         handCount: Int? = nil,
         knockedOut: Bool = false,
+        flexReady: Bool = false,
         compact: Bool = false,
         isHost: Bool = false,
         teamLabel: String? = nil
@@ -29,6 +31,7 @@ public struct SeatChip: View {
         self.isActive = isActive
         self.handCount = handCount
         self.knockedOut = knockedOut
+        self.flexReady = flexReady
         self.compact = compact
         self.isHost = isHost
         self.teamLabel = teamLabel
@@ -49,6 +52,12 @@ public struct SeatChip: View {
                         .font(.caption2)
                         .foregroundStyle(SeatMarker.gold.color)
                         .accessibilityLabel("Host")
+                }
+                if flexReady {
+                    Image(systemName: "bolt.fill")
+                        .font(.caption2)
+                        .foregroundStyle(SeatMarker.gold.color)
+                        .accessibilityLabel("Flex ready")
                 }
                 Spacer(minLength: 0)
                 if let teamLabel {

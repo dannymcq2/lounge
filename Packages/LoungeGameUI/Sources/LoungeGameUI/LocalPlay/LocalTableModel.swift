@@ -436,7 +436,11 @@ public final class LocalTableModel {
     private func performMockMove(for playerId: PlayerID) {
         guard var state = unoState, state.currentPlayerId == playerId else { return }
         let legal = UnoEngine.legalActions(for: playerId, in: state)
-        let action = legal.first(where: {
+        let flex = legal.first(where: {
+            if case .flexPlay = $0 { return true }
+            return false
+        })
+        let action = flex ?? legal.first(where: {
             if case .play = $0 { return true }
             return false
         }) ?? legal.first ?? .draw
@@ -459,8 +463,12 @@ public final class LocalTableModel {
     /// Color roulette results and mercy knockouts, worded for the table.
     private func eventNotice(from old: UnoState, to new: UnoState) -> String? {
         var lines: [String] = []
+        if new.darkSide != old.darkSide {
+            lines.append(new.darkSide ? "Flipped to the dark side" : "Back to the light side")
+        }
         if let spin = new.lastRoulette, spin != old.lastRoulette {
-            lines.append("\(displayName(of: spin.playerId)) turned over \(cardCount(spin.count)) looking for \(new.currentColor.displayTitle)")
+            let color = new.currentColor.displayTitle(dark: new.darkSide)
+            lines.append("\(displayName(of: spin.playerId)) turned over \(cardCount(spin.count)) looking for \(color)")
         }
         for (before, after) in zip(old.players, new.players) where after.knockedOut && !before.knockedOut {
             lines.append("\(after.displayName) hit \(new.ruleSet.mercyLimit ?? 0) cards and is knocked out")

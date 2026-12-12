@@ -13,11 +13,13 @@ public enum UnoRank: String, Codable, Sendable, Equatable {
     case wildReverseDrawFour, wildDrawSix, wildDrawTen, wildColorRoulette
     // All Wild
     case wildSkip, wildReverse, wildDrawTwo, wildSwap
+    // Flip
+    case drawOne, drawFive, flip, wildDrawColor
 
     public var isWild: Bool {
         switch self {
         case .wild, .wildDrawFour, .wildReverseDrawFour, .wildDrawSix, .wildDrawTen, .wildColorRoulette,
-             .wildSkip, .wildReverse, .wildDrawTwo, .wildSwap:
+             .wildSkip, .wildReverse, .wildDrawTwo, .wildSwap, .wildDrawColor:
             return true
         default:
             return false
@@ -34,6 +36,8 @@ public enum UnoRank: String, Codable, Sendable, Equatable {
     /// Cards the next player must take (and that can be stacked); 0 for everything else.
     public var drawValue: Int {
         switch self {
+        case .drawOne: return 1
+        case .drawFive: return 5
         case .drawTwo, .wildDrawTwo: return 2
         case .drawFour, .wildDrawFour, .wildReverseDrawFour: return 4
         case .wildDrawSix: return 6
@@ -43,18 +47,38 @@ public enum UnoRank: String, Codable, Sendable, Equatable {
     }
 }
 
+/// One printed side of a two-sided (Flip) card.
+public struct UnoFace: Codable, Sendable, Hashable {
+    public var color: UnoColor?
+    public var rank: UnoRank
+
+    public init(color: UnoColor?, rank: UnoRank) {
+        self.color = color
+        self.rank = rank
+    }
+}
+
 public struct UnoCard: Codable, Sendable, Hashable, Equatable, Identifiable {
     public var id: String
     public var color: UnoColor?
     public var rank: UnoRank
+    /// Flip only: the face currently turned away. `color` and `rank` always describe the side in play.
+    public var otherSide: UnoFace?
 
-    public init(id: String, color: UnoColor?, rank: UnoRank) {
+    public init(id: String, color: UnoColor?, rank: UnoRank, otherSide: UnoFace? = nil) {
         self.id = id
         self.color = color
         self.rank = rank
+        self.otherSide = otherSide
     }
 
     public var isWild: Bool { rank.isWild }
+
+    /// The same card turned over; cards without a second side stay as they are.
+    public func flipped() -> UnoCard {
+        guard let otherSide else { return self }
+        return UnoCard(id: id, color: otherSide.color, rank: otherSide.rank, otherSide: UnoFace(color: color, rank: rank))
+    }
 
     public func matches(top: UnoCard, currentColor: UnoColor) -> Bool {
         if isWild { return true }
@@ -156,12 +180,40 @@ public enum UnoDeckFactory {
         }
     }
 
-    public static func deck(_ kind: UnoDeckKind) -> [UnoCard] {
+    /// 112 two-sided cards, light side up. Each side per color: two each of 1–9, two flips, two reverses,
+    /// plus two draw ones and two skips (light) or two draw fives and two skip everyones (dark).
+    /// Each side also has 4 wilds, plus 4 wild draw twos (light) or 4 wild draw colors (dark).
+    /// Which dark face backs which light face depends on `pairingSeed`.
+    public static func flipDeck(pairingSeed: UInt64) -> [UnoCard] {
+        func side(_ actions: [(UnoRank, Int)], _ wildAction: UnoRank) -> [UnoFace] {
+            var faces: [UnoFace] = []
+            for color in UnoColor.allCases {
+                for rank in [UnoRank.one, .two, .three, .four, .five, .six, .seven, .eight, .nine] {
+                    faces += [UnoFace(color: color, rank: rank), UnoFace(color: color, rank: rank)]
+                }
+                for (rank, copies) in actions {
+                    faces += Array(repeating: UnoFace(color: color, rank: rank), count: copies)
+                }
+            }
+            faces += Array(repeating: UnoFace(color: nil, rank: .wild), count: 4)
+            faces += Array(repeating: UnoFace(color: nil, rank: wildAction), count: 4)
+            return faces
+        }
+        let light = side([(.drawOne, 2), (.reverse, 2), (.skip, 2), (.flip, 2)], .wildDrawTwo)
+        var dark = side([(.drawFive, 2), (.reverse, 2), (.skipEveryone, 2), (.flip, 2)], .wildDrawColor)
+        SeededShuffle.shuffle(&dark, seed: pairingSeed)
+        return zip(light, dark).enumerated().map { index, faces in
+            UnoCard(id: "fl-\(index + 1)", color: faces.0.color, rank: faces.0.rank, otherSide: faces.1)
+        }
+    }
+
+    public static func deck(_ kind: UnoDeckKind, seed: UInt64 = 0) -> [UnoCard] {
         switch kind {
         case .standard: return standardDeck()
         case .express: return expressDeck()
         case .noMercy: return noMercyDeck()
         case .allWild: return allWildDeck()
+        case .flip: return flipDeck(pairingSeed: seed ^ 0xF11F_F11F_F11F_F11F)
         }
     }
 }

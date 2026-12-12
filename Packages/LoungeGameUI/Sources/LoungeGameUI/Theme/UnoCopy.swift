@@ -11,6 +11,7 @@ public extension UnoPreset {
         case .sevenO: return "Seven-O"
         case .allWild: return "All Wild"
         case .express: return "Express"
+        case .flex: return "Flex"
         case .custom: return "Custom"
         }
     }
@@ -18,13 +19,14 @@ public extension UnoPreset {
     var displayDescription: String {
         switch self {
         case .classic: return "Standard colors, skips, reverses, and wilds."
-        case .flip: return "Light and dark sides with flipped rules mid-game."
+        case .flip: return "Two-sided cards. A Flip card turns everything to the dark side: Draw 5, Skip Everyone, Wild Draw Color."
         case .noMercy: return "+6 and +10 cards, stack any draw, 7s and 0s swap. Reach 25 cards and you’re out."
         case .attack: return "Hit the launcher instead of drawing: 0 to 8 cards."
         case .teams: return "Partners sit opposite and see each other’s hands. Give one card per turn; both must go out."
         case .express: return "Small deck, 5-card hands, quick rounds."
         case .sevenO: return "Sevens swap hands; zeros rotate every hand."
         case .allWild: return "Every card is wild: skips, reverses, draws, and hand swaps."
+        case .flex: return "Every card you play charges your meter. When it’s full, power up an action card: Skip skips everyone, Draw 2 hits everyone."
         case .custom: return "Host toggles stacking, Seven-O, and Jump-In."
         }
     }
@@ -41,11 +43,23 @@ public extension UnoDrawMode {
 }
 
 public extension UnoColor {
-    var displayTitle: String { rawValue.capitalized }
+    var displayTitle: String { displayTitle(dark: false) }
+
+    func displayTitle(dark: Bool) -> String {
+        guard dark else { return rawValue.capitalized }
+        switch self {
+        case .red: return "Pink"
+        case .yellow: return "Teal"
+        case .green: return "Orange"
+        case .blue: return "Purple"
+        }
+    }
 }
 
 public extension UnoCard {
-    var spokenName: String {
+    var spokenName: String { spokenName(dark: false) }
+
+    func spokenName(dark: Bool) -> String {
         let rankName: String
         switch rank {
         case .skip: rankName = "Skip"
@@ -64,8 +78,12 @@ public extension UnoCard {
         case .wildReverse: return "Wild Reverse"
         case .wildDrawTwo: return "Wild Draw Two"
         case .wildSwap: return "Wild Swap Hands"
+        case .drawOne: rankName = "Draw One"
+        case .drawFive: rankName = "Draw Five"
+        case .flip: rankName = "Flip"
+        case .wildDrawColor: return "Wild Draw Color"
         default: rankName = rank.rawValue.capitalized
         }
-        return "\(color?.displayTitle ?? "") \(rankName)"
+        return "\(color?.displayTitle(dark: dark) ?? "") \(rankName)"
     }
 }
