@@ -136,6 +136,7 @@
 			name = Lounge;
 			packageProductDependencies = (
 				58D1A90030CCCE45006553D8 /* LoungeCore */,
+				58D1A91030CCCE45006553D8 /* LoungeGameUI */,
 			);
 			productName = Lounge;
 			productReference = 58D1A86A30CCCDBC006553D8 /* Lounge.app */;
@@ -159,6 +160,7 @@
 			name = LoungeMessages;
 			packageProductDependencies = (
 				58D1A90130CCCE45006553D8 /* LoungeCore */,
+				58D1A91130CCCE45006553D8 /* LoungeGameUI */,
 			);
 			productName = LoungeMessages;
 			productReference = 58D1A87C30CCCE43006553D8 /* LoungeMessages.appex */;
@@ -195,6 +197,7 @@
 			productRefGroup = 58D1A86B30CCCDBC006553D8 /* Products */;
 			packageReferences = (
 				58D1A8FF30CCCE45006553D8 /* XCLocalSwiftPackageReference "../Packages/LoungeCore" */,
+				58D1A90F30CCCE45006553D8 /* XCLocalSwiftPackageReference "../Packages/LoungeGameUI" */,
 			);
 			projectDirPath = "";
 			projectRoot = "";
@@ -376,7 +379,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Lounge/Lounge.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = 9XST5WS2DV;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -410,7 +413,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Lounge/Lounge.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = 9XST5WS2DV;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -443,7 +446,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = "iMessage App Icon";
 				CODE_SIGN_ENTITLEMENTS = LoungeMessages/LoungeMessages.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = 9XST5WS2DV;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = LoungeMessages/Info.plist;
@@ -473,7 +476,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = "iMessage App Icon";
 				CODE_SIGN_ENTITLEMENTS = LoungeMessages/LoungeMessages.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = 9XST5WS2DV;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = LoungeMessages/Info.plist;
@@ -534,6 +537,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../Packages/LoungeCore;
 		};
+		58D1A90F30CCCE45006553D8 /* XCLocalSwiftPackageReference "../Packages/LoungeGameUI" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Packages/LoungeGameUI;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -546,6 +553,16 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = LoungeCore;
 			package = 58D1A8FF30CCCE45006553D8 /* XCLocalSwiftPackageReference "../Packages/LoungeCore" */;
+		};
+		58D1A91030CCCE45006553D8 /* LoungeGameUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LoungeGameUI;
+			package = 58D1A90F30CCCE45006553D8 /* XCLocalSwiftPackageReference "../Packages/LoungeGameUI" */;
+		};
+		58D1A91130CCCE45006553D8 /* LoungeGameUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LoungeGameUI;
+			package = 58D1A90F30CCCE45006553D8 /* XCLocalSwiftPackageReference "../Packages/LoungeGameUI" */;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

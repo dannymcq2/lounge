@@ -1,0 +1,345 @@
+import Foundation
+import Observation
+import LoungeCore
+
+public enum LocalFlowPhase: Equatable, Sendable {
+    case lobby
+    case gamePicker
+    case voting
+    case passGate(PlayerID)
+    case playing
+    case results
+    case settings
+}
+
+public struct LocalPlayer: Identifiable, Equatable, Sendable {
+    public var id: PlayerID { playerId }
+    public var playerId: PlayerID
+    public var displayName: String
+    public var isHuman: Bool
+    public var marker: SeatMarker
+    public var background: BackgroundTheme
+    public var trophies: TrophyStats
+
+    public init(
+        playerId: PlayerID = PlayerID(),
+        displayName: String,
+        isHuman: Bool,
+        marker: SeatMarker,
+        background: BackgroundTheme = .mist,
+        trophies: TrophyStats = TrophyStats()
+    ) {
+        self.playerId = playerId
+        self.displayName = displayName
+        self.isHuman = isHuman
+        self.marker = marker
+        self.background = background
+        self.trophies = trophies
+    }
+}
+
+@MainActor
+@Observable
+public final class LocalTableModel {
+    public var players: [LocalPlayer]
+    public var hostId: PlayerID
+    public var phase: LocalFlowPhase = .lobby
+    public var gamePickerMode: GamePickerMode = .hostDecides
+    public var enabledGames: [GameID] = [.uno]
+    public var selectedGame: GameID = .uno
+    public var selectedPreset: UnoPreset = .classic
+    public var selectedDrawMode: UnoDrawMode = .drawOne
+    public var voteCountdownSeconds: Int = 15
+    public var voteOptions: [GameID] = []
+    public var votes: [PlayerID: GameID] = [:]
+    public var voteEndsAt: Date?
+    public var voteSecondsRemaining: Int = 15
+    public var matchCount: Int = 0
+    public var seatShuffleInterval: Int = 2
+    public var lastRuleSets: [GameID: UnoRuleSet] = [:]
+    public var unoState: UnoState?
+    public var viewingAs: PlayerID?
+    public var errorMessage: String?
+    public var nameDraft: String = ""
+    public var nameError: String?
+
+    /// When true, non-human seats auto-play after a short delay.
+    public var useMockOpponents: Bool = true
+
+    private var voteTimer: Timer?
+    private var mockTimer: Timer?
+
+    public init(humanName: String? = nil) {
+        let humanId = PlayerID()
+        let name = humanName ?? DefaultDisplayNames.random()
+        let human = LocalPlayer(
+            playerId: humanId,
+            displayName: name,
+            isHuman: true,
+            marker: .coral,
+            background: .mist
+        )
+        let mocks: [LocalPlayer] = [
+            LocalPlayer(displayName: DefaultDisplayNames.random(seed: 11), isHuman: false, marker: .teal, background: .grove),
+            LocalPlayer(displayName: DefaultDisplayNames.random(seed: 22), isHuman: false, marker: .gold, background: .dusk),
+            LocalPlayer(displayName: DefaultDisplayNames.random(seed: 33), isHuman: false, marker: .violet, background: .ember),
+        ]
+        self.players = [human] + mocks
+        self.hostId = humanId
+        self.viewingAs = humanId
+        self.nameDraft = name
+    }
+
+    public var humanPlayer: LocalPlayer? {
+        players.first(where: \.isHuman)
+    }
+
+    public var seats: [Seat] {
+        players.enumerated().map { index, player in
+            Seat(
+                playerId: player.playerId,
+                displayName: player.displayName,
+                seatIndex: index,
+                marker: player.marker
+            )
+        }
+    }
+
+    public var currentBackground: BackgroundTheme {
+        guard let viewingAs,
+              let player = players.first(where: { $0.playerId == viewingAs }) else {
+            return .mist
+        }
+        return player.background
+    }
+
+    public var publicView: UnoPublicView? {
+        guard let unoState else { return nil }
+        return UnoEngine.publicView(unoState)
+    }
+
+    /// Pass-and-play rule: a hand is visible only while that player has confirmed the pass gate
+    /// and it is currently their turn. Other hands stay hidden between turns.
+    public func visibleHand(for playerId: PlayerID) -> [UnoCard] {
+        guard phase == .playing,
+              let unoState,
+              viewingAs == playerId,
+              unoState.currentPlayerId == playerId else {
+            return []
+        }
+        return UnoEngine.privateView(for: playerId, in: unoState).hand
+    }
+
+    public var activeVisibleHand: [UnoCard] {
+        guard let viewingAs else { return [] }
+        return visibleHand(for: viewingAs)
+    }
+
+    // MARK: - Navigation
+
+    public func openSettings() { phase = .settings }
+    public func openGamePicker() { phase = .gamePicker }
+    public func backToLobby() {
+        stopTimers()
+        phase = .lobby
+        unoState = nil
+    }
+
+    // MARK: - Names
+
+    public func applyNameChange(for playerId: PlayerID, raw: String) {
+        switch DisplayName.validate(raw) {
+        case .failure(.empty):
+            nameError = "Name can’t be empty."
+        case .failure(.tooLong(let max)):
+            nameError = "Keep it to \(max) characters."
+        case .success(let name):
+            nameError = nil
+            guard let idx = players.firstIndex(where: { $0.playerId == playerId }) else { return }
+            players[idx].displayName = name
+            if players[idx].isHuman { nameDraft = name }
+            if var state = unoState, let pIdx = state.players.firstIndex(where: { $0.playerId == playerId }) {
+                state.players[pIdx].displayName = name
+                unoState = state
+            }
+        }
+    }
+
+    public func setBackground(_ theme: BackgroundTheme, for playerId: PlayerID) {
+        guard let idx = players.firstIndex(where: { $0.playerId == playerId }) else { return }
+        players[idx].background = theme
+    }
+
+    // MARK: - Vote
+
+    public func startVote(hostPickedOptions: [GameID]? = nil) {
+        let pool = enabledGames.isEmpty ? GameID.allCases.filter { $0 == .uno } : enabledGames
+        if let hostPickedOptions, hostPickedOptions.count == 2 {
+            voteOptions = hostPickedOptions
+        } else {
+            let shuffled = SeededShuffle.shuffled(pool, seed: UInt64.random(in: 1...UInt64.max))
+            if shuffled.count >= 2 {
+                voteOptions = Array(shuffled.prefix(2))
+            } else {
+                // Only Uno exists in M2 catalog — duplicate with label distinction in UI.
+                voteOptions = [.uno, .uno]
+            }
+        }
+        votes = [:]
+        voteSecondsRemaining = voteCountdownSeconds
+        voteEndsAt = Date().addingTimeInterval(TimeInterval(voteCountdownSeconds))
+        phase = .voting
+        startVoteTimer()
+    }
+
+    public func castVote(playerId: PlayerID, game: GameID) {
+        guard phase == .voting, voteOptions.contains(game) else { return }
+        votes[playerId] = game
+    }
+
+    private func startVoteTimer() {
+        voteTimer?.invalidate()
+        voteTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                self.voteSecondsRemaining = max(0, self.voteSecondsRemaining - 1)
+                if self.voteSecondsRemaining == 0 {
+                    self.finishVote()
+                }
+            }
+        }
+    }
+
+    public func finishVote() {
+        voteTimer?.invalidate()
+        voteTimer = nil
+        var counts: [GameID: Int] = [:]
+        for option in voteOptions { counts[option] = 0 }
+        for vote in votes.values { counts[vote, default: 0] += 1 }
+        let maxVotes = counts.values.max() ?? 0
+        let tied = counts.filter { $0.value == maxVotes }.map(\.key)
+        selectedGame = tied.randomElement() ?? voteOptions[0]
+        beginMatch(game: selectedGame)
+    }
+
+    // MARK: - Match
+
+    public func beginMatch(game: GameID = .uno) {
+        selectedGame = game
+        let rules = lastRuleSets[game] ?? UnoRuleSet.preset(selectedPreset, drawMode: selectedDrawMode)
+        lastRuleSets[game] = rules
+
+        if matchCount > 0, seatShuffleInterval > 0, matchCount % seatShuffleInterval == 0 {
+            var order = Array(players.indices)
+            SeededShuffle.shuffle(&order, seed: UInt64.random(in: 1...UInt64.max))
+            players = order.map { players[$0] }
+            for i in players.indices {
+                players[i].marker = SeatMarker.marker(forSeatIndex: i)
+            }
+        }
+
+        // Local seed for pass-and-play only (not a live online match).
+        let seed = UInt64.random(in: 1...UInt64.max)
+        let state = UnoEngine.setup(players: seats, teams: nil, ruleSet: rules, seed: seed)
+        unoState = state
+        matchCount += 1
+        enterTurn(for: state.currentPlayerId)
+    }
+
+    public func playAgain() {
+        beginMatch(game: selectedGame)
+    }
+
+    private func enterTurn(for playerId: PlayerID?) {
+        guard let playerId,
+              let player = players.first(where: { $0.playerId == playerId }) else {
+            phase = .results
+            return
+        }
+        stopMockTimer()
+        if player.isHuman || !useMockOpponents {
+            viewingAs = nil
+            phase = .passGate(playerId)
+        } else {
+            viewingAs = playerId
+            phase = .playing
+            scheduleMockMove(for: playerId)
+        }
+    }
+
+    public func confirmPassGate(for playerId: PlayerID) {
+        viewingAs = playerId
+        phase = .playing
+        if let player = players.first(where: { $0.playerId == playerId }), !player.isHuman, useMockOpponents {
+            scheduleMockMove(for: playerId)
+        }
+    }
+
+    public func applyUnoAction(_ action: UnoAction) {
+        guard var state = unoState, let viewer = viewingAs else { return }
+        do {
+            state = try UnoEngine.apply(action, from: viewer, to: state)
+            unoState = state
+            errorMessage = nil
+            if UnoEngine.isFinished(state) {
+                finishMatch()
+            } else {
+                enterTurn(for: state.currentPlayerId)
+            }
+        } catch {
+            errorMessage = "That move isn’t allowed."
+        }
+    }
+
+    private func finishMatch() {
+        stopTimers()
+        if let state = unoState {
+            for winner in UnoEngine.winners(state) {
+                if let idx = players.firstIndex(where: { $0.playerId == winner }) {
+                    players[idx].trophies.recordWin(game: .uno)
+                }
+            }
+        }
+        phase = .results
+    }
+
+    private func scheduleMockMove(for playerId: PlayerID) {
+        mockTimer?.invalidate()
+        mockTimer = Timer.scheduledTimer(withTimeInterval: 0.7, repeats: false) { [weak self] _ in
+            Task { @MainActor in
+                self?.performMockMove(for: playerId)
+            }
+        }
+    }
+
+    private func performMockMove(for playerId: PlayerID) {
+        guard var state = unoState, state.currentPlayerId == playerId else { return }
+        let legal = UnoEngine.legalActions(for: playerId, in: state)
+        let action = legal.first(where: {
+            if case .play = $0 { return true }
+            return false
+        }) ?? legal.first ?? .draw
+        do {
+            state = try UnoEngine.apply(action, from: playerId, to: state)
+            unoState = state
+            if UnoEngine.isFinished(state) {
+                finishMatch()
+            } else {
+                enterTurn(for: state.currentPlayerId)
+            }
+        } catch {
+            // Fall through
+        }
+    }
+
+    private func stopMockTimer() {
+        mockTimer?.invalidate()
+        mockTimer = nil
+    }
+
+    private func stopTimers() {
+        voteTimer?.invalidate()
+        voteTimer = nil
+        stopMockTimer()
+    }
+}
