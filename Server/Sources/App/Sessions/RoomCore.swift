@@ -126,7 +126,7 @@ struct RoomCore {
         session.shuffleSeatsIfNeeded(seed: makeSeed())
         let seats = session.seats()
         guard UnoEngine.playerRange.contains(seats.count) else { throw RoomError.badPlayerCount }
-        uno = UnoEngine.setup(players: seats, teams: nil, ruleSet: ruleSet, seed: makeSeed())
+        uno = UnoEngine.setup(players: seats, teams: nil, ruleSet: ruleSet, seed: makeSeed(), firstTurn: session.matchCount)
         session.lastRuleSets[.uno] = try JSONEncoder().encode(ruleSet)
         session.phase = .playing
         return [.phaseChanged(.playing)]

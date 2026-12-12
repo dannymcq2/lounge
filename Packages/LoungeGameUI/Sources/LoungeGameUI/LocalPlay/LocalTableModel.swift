@@ -311,7 +311,7 @@ public final class LocalTableModel {
 
         // Local seed for pass-and-play only (not a live online match).
         let seed = UInt64.random(in: 1...UInt64.max)
-        let state = UnoEngine.setup(players: seats, teams: nil, ruleSet: rules, seed: seed)
+        let state = UnoEngine.setup(players: seats, teams: nil, ruleSet: rules, seed: seed, firstTurn: matchCount)
         unoState = state
         matchCount += 1
         enterTurn(for: state.currentPlayerId)
