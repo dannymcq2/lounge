@@ -41,3 +41,18 @@ public extension UnoDrawMode {
 public extension UnoColor {
     var displayTitle: String { rawValue.capitalized }
 }
+
+public extension UnoCard {
+    var spokenName: String {
+        let rankName: String
+        switch rank {
+        case .skip: rankName = "Skip"
+        case .reverse: rankName = "Reverse"
+        case .drawTwo: rankName = "Draw Two"
+        case .wild: return "Wild"
+        case .wildDrawFour: return "Wild Draw Four"
+        default: rankName = rank.rawValue.capitalized
+        }
+        return "\(color?.displayTitle ?? "") \(rankName)"
+    }
+}
