@@ -6,7 +6,6 @@ public struct UnoGameView: View {
     @State private var pendingWild: UnoCard?
     @State private var pendingSeven: UnoCard?
     @State private var confirmEndGame = false
-    @State private var showPassHost = false
 
     private let handCardWidth: CGFloat = 64
     private let pileCardWidth: CGFloat = 68
@@ -63,19 +62,12 @@ public struct UnoGameView: View {
         } message: {
             Text("Are you sure? No one gets a win for this match.")
         }
-        .passHostDialog(model: model, isPresented: $showPassHost)
     }
 
     @ViewBuilder
     private var hostBar: some View {
         if let human = model.humanPlayer, model.isHost(human.playerId) {
             HStack(spacing: 8) {
-                Button {
-                    showPassHost = true
-                } label: {
-                    Label("Pass host", systemImage: "crown")
-                }
-                .buttonStyle(.bordered)
                 Spacer(minLength: 0)
                 Button("End game", role: .destructive) { confirmEndGame = true }
                     .buttonStyle(.bordered)

@@ -4,14 +4,9 @@ import LoungeCore
 public struct LobbyView: View {
     @Bindable var model: LocalTableModel
     @State private var showNameSheet = false
-    @State private var showPassHost = false
 
     public init(model: LocalTableModel) {
         self.model = model
-    }
-
-    private var humanIsHost: Bool {
-        model.humanPlayer.map { model.isHost($0.playerId) } ?? false
     }
 
     public var body: some View {
@@ -28,7 +23,6 @@ public struct LobbyView: View {
                 ChangeNameSheet(model: model, playerId: human.playerId)
             }
         }
-        .passHostDialog(model: model, isPresented: $showPassHost)
     }
 
     private var header: some View {
@@ -55,22 +49,12 @@ public struct LobbyView: View {
                     isHost: model.isHost(player.playerId)
                 )
             }
-            HStack(spacing: 10) {
-                Button {
-                    showNameSheet = true
-                } label: {
-                    Label("Change my name", systemImage: "pencil")
-                }
-                .buttonStyle(.bordered)
-                if humanIsHost {
-                    Button {
-                        showPassHost = true
-                    } label: {
-                        Label("Pass host", systemImage: "crown")
-                    }
-                    .buttonStyle(.bordered)
-                }
+            Button {
+                showNameSheet = true
+            } label: {
+                Label("Change my name", systemImage: "pencil")
             }
+            .buttonStyle(.bordered)
         }
     }
 
@@ -99,17 +83,6 @@ public struct LobbyView: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
-        }
-    }
-}
-
-extension View {
-    func passHostDialog(model: LocalTableModel, isPresented: Binding<Bool>) -> some View {
-        confirmationDialog("Pass host to", isPresented: isPresented, titleVisibility: .visible) {
-            ForEach(model.players.filter { !model.isHost($0.playerId) }) { player in
-                Button(player.displayName) { model.transferHost(to: player.playerId) }
-            }
-            Button("Cancel", role: .cancel) {}
         }
     }
 }

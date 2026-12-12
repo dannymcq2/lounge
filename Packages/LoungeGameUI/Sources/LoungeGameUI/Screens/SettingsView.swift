@@ -60,16 +60,6 @@ public struct SettingsView: View {
                     }
                 }
 
-                if let human = model.humanPlayer, model.isHost(human.playerId) {
-                    Section("Host") {
-                        ForEach(model.players.filter { $0.playerId != model.hostId }) { player in
-                            Button("Pass host to \(player.displayName)") {
-                                model.transferHost(to: player.playerId)
-                            }
-                        }
-                    }
-                }
-
                 Section {
                     Button("Done") { model.backToLobby() }
                 }

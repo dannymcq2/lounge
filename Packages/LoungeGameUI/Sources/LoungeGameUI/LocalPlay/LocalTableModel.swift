@@ -178,12 +178,6 @@ public final class LocalTableModel {
         phase = .results
     }
 
-    public func transferHost(to playerId: PlayerID) {
-        guard let human = humanPlayer, isHost(human.playerId) else { return }
-        guard players.contains(where: { $0.playerId == playerId }) else { return }
-        hostId = playerId
-    }
-
     /// Join payload for online play (M3a). Claims host only when the testing-build setting is on.
     public func makeJoinRequest(sessionId: SessionID, inviteToken: String?) -> JoinSessionRequest? {
         guard let human = humanPlayer else { return nil }
