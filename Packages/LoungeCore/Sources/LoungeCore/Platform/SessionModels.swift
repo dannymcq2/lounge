@@ -165,14 +165,51 @@ public struct Session: Codable, Sendable, Equatable {
     }
 }
 
-public struct VoteState: Codable, Sendable, Equatable {
-    public var options: [GameID]
-    public var votes: [String: GameID] // playerId.rawValue → game
-    public var endsAt: Date
-    public var result: GameID?
+/// One choice in the vote lobby: a game and, for Uno, which preset to play.
+public struct VoteOption: Codable, Sendable, Hashable {
+    public var game: GameID
+    public var preset: UnoPreset?
 
-    public init(options: [GameID], votes: [PlayerID: GameID] = [:], endsAt: Date, result: GameID? = nil) {
-        precondition(options.count == 2, "Vote lobby shows exactly 2 games")
+    public init(game: GameID, preset: UnoPreset? = nil) {
+        self.game = game
+        self.preset = preset
+    }
+
+    /// Two different choices. While Uno is the only game, that means two different presets.
+    /// Custom needs host toggles and Teams needs 4 or 6 players, so they're left out of random draws.
+    public static func randomPair(
+        games: [GameID],
+        playerCount: Int,
+        using rng: inout some RandomNumberGenerator
+    ) -> [VoteOption] {
+        var pool: [VoteOption] = games.filter { $0 != .uno }.map { VoteOption(game: $0) }
+        if games.contains(.uno) || pool.isEmpty {
+            pool += UnoPreset.votable(playerCount: playerCount).map { VoteOption(game: .uno, preset: $0) }
+        }
+        return Array(pool.shuffled(using: &rng).prefix(2))
+    }
+}
+
+public extension UnoPreset {
+    static func votable(playerCount: Int) -> [UnoPreset] {
+        selectable.filter { preset in
+            switch preset {
+            case .custom: return false
+            case .teams: return playerCount == 4 || playerCount == 6
+            default: return true
+            }
+        }
+    }
+}
+
+public struct VoteState: Codable, Sendable, Equatable {
+    public var options: [VoteOption]
+    public var votes: [String: VoteOption] // playerId.rawValue → choice
+    public var endsAt: Date
+    public var result: VoteOption?
+
+    public init(options: [VoteOption], votes: [PlayerID: VoteOption] = [:], endsAt: Date, result: VoteOption? = nil) {
+        precondition(options.count == 2, "Vote lobby shows exactly 2 choices")
         self.options = options
         self.votes = Dictionary(uniqueKeysWithValues: votes.map { ($0.key.rawValue, $0.value) })
         self.endsAt = endsAt
