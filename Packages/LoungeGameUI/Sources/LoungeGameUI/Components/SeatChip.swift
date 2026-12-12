@@ -7,41 +7,54 @@ public struct SeatChip: View {
     public var wins: Int
     public var isActive: Bool
     public var handCount: Int?
+    public var compact: Bool
 
-    public init(name: String, marker: SeatMarker, wins: Int, isActive: Bool, handCount: Int? = nil) {
+    public init(
+        name: String,
+        marker: SeatMarker,
+        wins: Int,
+        isActive: Bool,
+        handCount: Int? = nil,
+        compact: Bool = false
+    ) {
         self.name = name
         self.marker = marker
         self.wins = wins
         self.isActive = isActive
         self.handCount = handCount
+        self.compact = compact
     }
 
     public var body: some View {
-        HStack(spacing: 8) {
-            Circle()
-                .fill(marker.color)
-                .frame(width: 10, height: 10)
-            VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: compact ? 4 : 6) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(marker.color)
+                    .frame(width: compact ? 8 : 10, height: compact ? 8 : 10)
                 Text(name)
-                    .font(.subheadline.weight(.semibold))
+                    .font(compact ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
                     .lineLimit(1)
-                HStack(spacing: 6) {
-                    TrophyBadge(wins: wins, compact: true)
-                    if let handCount {
-                        Text("\(handCount) cards")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
+                    .minimumScaleFactor(0.75)
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 6) {
+                TrophyBadge(wins: wins, compact: true)
+                if let handCount {
+                    Text("\(handCount) cards")
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
             }
-            Spacer(minLength: 0)
         }
-        .padding(10)
+        .padding(compact ? 8 : 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(.ultraThinMaterial)
                 .overlay {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .strokeBorder(isActive ? marker.color.opacity(0.9) : .clear, lineWidth: 2)
                 }
         )

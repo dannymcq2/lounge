@@ -42,19 +42,22 @@ public struct UnoGameView: View {
     }
 
     private func opponents(_ pub: UnoPublicView) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(pub.players, id: \.playerId) { player in
-                    let local = model.players.first(where: { $0.playerId == player.playerId })
-                    SeatChip(
-                        name: player.displayName,
-                        marker: player.marker,
-                        wins: local?.trophies.totalWins ?? 0,
-                        isActive: pub.currentPlayerId == player.playerId,
-                        handCount: player.handCount
-                    )
-                    .frame(width: compact ? 140 : 160)
-                }
+        let columns = [
+            GridItem(.flexible(), spacing: 8),
+            GridItem(.flexible(), spacing: 8),
+            GridItem(.flexible(), spacing: 8),
+        ]
+        return LazyVGrid(columns: columns, spacing: 8) {
+            ForEach(pub.players, id: \.playerId) { player in
+                let local = model.players.first(where: { $0.playerId == player.playerId })
+                SeatChip(
+                    name: player.displayName,
+                    marker: player.marker,
+                    wins: local?.trophies.totalWins ?? 0,
+                    isActive: pub.currentPlayerId == player.playerId,
+                    handCount: player.handCount,
+                    compact: true
+                )
             }
         }
     }
@@ -88,6 +91,7 @@ public struct UnoGameView: View {
 
     private var hand: some View {
         let cards = model.activeVisibleHand
+        let cardWidth: CGFloat = compact ? 54 : 62
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("Your hand")
@@ -102,18 +106,19 @@ public struct UnoGameView: View {
                         .buttonStyle(.bordered)
                 }
             }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: -12) {
+            ScrollView(.horizontal, showsIndicators: true) {
+                HStack(spacing: 10) {
                     ForEach(cards) { card in
                         Button {
                             play(card)
                         } label: {
-                            CardView(card: card, width: compact ? 48 : 58)
+                            CardView(card: card, width: cardWidth)
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, 6)
+                .padding(.horizontal, 2)
             }
             if cards.isEmpty {
                 Text("Waiting…")

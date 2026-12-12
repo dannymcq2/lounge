@@ -5,7 +5,8 @@ Bundle IDs (do not change without reason):
 - App: `com.dannymchugh.Lounge`
 - Messages extension: `com.dannymchugh.Lounge.LoungeMessages`
 - Team: `9XST5WS2DV`
-- Display name: **Lounge** (`LoungeConfig.displayName` + Info plist keys)
+- On-device display name: **Lounge** (`LoungeConfig.displayName` + Info plist keys) — unchanged in code
+- App Store Connect listing name: **Lounge Party Games** (“Lounge” alone was taken). Bundle IDs and in-app display name stay **Lounge**.
 - Deployment target: iOS **17.0**
 
 Versioning:
@@ -42,7 +43,7 @@ You must do these in the portal (agents cannot finish them for you):
    - Enable **Keychain Sharing** on both.
    - (Later, M3a) Enable **Push Notifications** on the app App ID and create an APNs Auth Key (`.p8`).
 3. In **App Store Connect**:
-   - Create app **Lounge** with bundle ID `com.dannymchugh.Lounge`.
+   - Create / use the app listing **Lounge Party Games** with bundle ID `com.dannymchugh.Lounge` (listing name ≠ on-device display name).
    - Answer export compliance / encryption questions.
    - After the first uploaded build appears: add yourself (and friends) to **Internal Testing**, or create an **External Testing** group (external needs Beta App Review before a public link).
 4. Install via TestFlight on a real device and confirm the Messages extension appears under the App Store / iMessage apps drawer.
