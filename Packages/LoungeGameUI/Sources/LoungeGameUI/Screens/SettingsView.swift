@@ -51,15 +51,6 @@ public struct SettingsView: View {
                     }
                 }
 
-                if BuildChannel.isTesting {
-                    Section("Developer") {
-                        Toggle("Always host when I join", isOn: $model.alwaysHostOnJoin)
-                        Text("Testing builds only. You take host back whenever you return to the lobby. Online joins ask for host once M3a ships.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
                 Section {
                     Button("Done") { model.backToLobby() }
                 }

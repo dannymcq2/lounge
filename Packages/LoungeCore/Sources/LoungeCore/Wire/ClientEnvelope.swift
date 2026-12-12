@@ -24,18 +24,16 @@ where Public: Equatable, Private: Equatable {
     }
 }
 
-/// Client → server join. `claimHost` is only set by testing builds; production servers must ignore it.
+/// Client → server join.
 public struct JoinSessionRequest: Codable, Sendable, Equatable {
     public var sessionId: SessionID
     public var inviteToken: String?
     public var profile: PlayerProfile
-    public var claimHost: Bool
 
-    public init(sessionId: SessionID, inviteToken: String?, profile: PlayerProfile, claimHost: Bool = false) {
+    public init(sessionId: SessionID, inviteToken: String?, profile: PlayerProfile) {
         self.sessionId = sessionId
         self.inviteToken = inviteToken
         self.profile = profile
-        self.claimHost = claimHost
     }
 }
 
