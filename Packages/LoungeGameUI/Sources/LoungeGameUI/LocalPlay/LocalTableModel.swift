@@ -339,13 +339,13 @@ public final class LocalTableModel {
 
     public func applyUnoAction(_ action: UnoAction) {
         guard var state = unoState, let viewer = viewingAs else { return }
-        let previousLaunch = state.lastLaunch
+        let previous = state
         do {
             state = try UnoEngine.apply(action, from: viewer, to: state)
             unoState = state
             errorMessage = nil
-            tableNotice = nil
-            if let launch = state.lastLaunch, launch != previousLaunch {
+            tableNotice = eventNotice(from: previous, to: state)
+            if let launch = state.lastLaunch, launch != previous.lastLaunch {
                 // Hold the turn change until the launcher animation finishes.
                 launchReveal = launch
             } else {
@@ -425,18 +425,40 @@ public final class LocalTableModel {
             if case .play = $0 { return true }
             return false
         }) ?? legal.first ?? .draw
-        let previousLaunch = state.lastLaunch
+        let previous = state
         do {
             state = try UnoEngine.apply(action, from: playerId, to: state)
             unoState = state
-            if let launch = state.lastLaunch, launch != previousLaunch,
-               let name = players.first(where: { $0.playerId == playerId })?.displayName {
-                tableNotice = "\(name) hit the launcher: \(launch.count == 1 ? "1 card" : "\(launch.count) cards")"
+            if let launch = state.lastLaunch, launch != previous.lastLaunch {
+                tableNotice = "\(displayName(of: playerId)) hit the launcher: \(cardCount(launch.count))"
+            }
+            if let notice = eventNotice(from: previous, to: state) {
+                tableNotice = notice
             }
             continueAfterMove()
         } catch {
             // Fall through
         }
+    }
+
+    /// Color roulette results and mercy knockouts, worded for the table.
+    private func eventNotice(from old: UnoState, to new: UnoState) -> String? {
+        var lines: [String] = []
+        if let spin = new.lastRoulette, spin != old.lastRoulette {
+            lines.append("\(displayName(of: spin.playerId)) turned over \(cardCount(spin.count)) looking for \(new.currentColor.displayTitle)")
+        }
+        for (before, after) in zip(old.players, new.players) where after.knockedOut && !before.knockedOut {
+            lines.append("\(after.displayName) hit \(new.ruleSet.mercyLimit ?? 0) cards and is knocked out")
+        }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
+    }
+
+    private func displayName(of playerId: PlayerID) -> String {
+        players.first(where: { $0.playerId == playerId })?.displayName ?? "Someone"
+    }
+
+    private func cardCount(_ count: Int) -> String {
+        count == 1 ? "1 card" : "\(count) cards"
     }
 
     private func stopMockTimer() {

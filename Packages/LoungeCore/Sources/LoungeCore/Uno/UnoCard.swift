@@ -8,15 +8,37 @@ public enum UnoRank: String, Codable, Sendable, Equatable {
     case zero, one, two, three, four, five, six, seven, eight, nine
     case skip, reverse, drawTwo
     case wild, wildDrawFour
+    // No Mercy
+    case drawFour, skipEveryone, discardAll
+    case wildReverseDrawFour, wildDrawSix, wildDrawTen, wildColorRoulette
+    // All Wild
+    case wildSkip, wildReverse, wildDrawTwo, wildSwap
 
     public var isWild: Bool {
-        self == .wild || self == .wildDrawFour
+        switch self {
+        case .wild, .wildDrawFour, .wildReverseDrawFour, .wildDrawSix, .wildDrawTen, .wildColorRoulette,
+             .wildSkip, .wildReverse, .wildDrawTwo, .wildSwap:
+            return true
+        default:
+            return false
+        }
     }
 
     public var isAction: Bool {
         switch self {
-        case .skip, .reverse, .drawTwo, .wild, .wildDrawFour: return true
-        default: return false
+        case .zero, .one, .two, .three, .four, .five, .six, .seven, .eight, .nine: return false
+        default: return true
+        }
+    }
+
+    /// Cards the next player must take (and that can be stacked); 0 for everything else.
+    public var drawValue: Int {
+        switch self {
+        case .drawTwo, .wildDrawTwo: return 2
+        case .drawFour, .wildDrawFour, .wildReverseDrawFour: return 4
+        case .wildDrawSix: return 6
+        case .wildDrawTen: return 10
+        default: return 0
         }
     }
 }
@@ -92,11 +114,54 @@ public enum UnoDeckFactory {
         return cards
     }
 
+    /// 168 cards. Per color: two each of 0–9, 2 draw twos, 2 draw fours, 3 skips, 2 skip everyones,
+    /// 4 reverses, 3 discard alls. Plus 8 wild reverse draw fours, 4 wild draw sixes, 4 wild draw tens,
+    /// and 8 color roulettes.
+    public static func noMercyDeck() -> [UnoCard] {
+        var cards: [UnoCard] = []
+        let numbers: [UnoRank] = [.zero, .one, .two, .three, .four, .five, .six, .seven, .eight, .nine]
+        let actions: [(UnoRank, Int)] = [
+            (.drawTwo, 2), (.drawFour, 2), (.skip, 3), (.skipEveryone, 2), (.reverse, 4), (.discardAll, 3),
+        ]
+        for color in UnoColor.allCases {
+            for rank in numbers {
+                for copy in 1...2 {
+                    cards.append(UnoCard(id: "nm-\(color.rawValue)-\(rank.rawValue)-\(copy)", color: color, rank: rank))
+                }
+            }
+            for (rank, copies) in actions {
+                for copy in 1...copies {
+                    cards.append(UnoCard(id: "nm-\(color.rawValue)-\(rank.rawValue)-\(copy)", color: color, rank: rank))
+                }
+            }
+        }
+        let wilds: [(UnoRank, Int)] = [
+            (.wildReverseDrawFour, 8), (.wildDrawSix, 4), (.wildDrawTen, 4), (.wildColorRoulette, 8),
+        ]
+        for (rank, copies) in wilds {
+            for copy in 1...copies {
+                cards.append(UnoCard(id: "nm-\(rank.rawValue)-\(copy)", color: nil, rank: rank))
+            }
+        }
+        return cards
+    }
+
+    /// 80 colorless cards; every card plays on anything.
+    public static func allWildDeck() -> [UnoCard] {
+        let mix: [(UnoRank, Int)] = [
+            (.wild, 20), (.wildSkip, 16), (.wildReverse, 12), (.wildDrawTwo, 16), (.wildDrawFour, 8), (.wildSwap, 8),
+        ]
+        return mix.flatMap { rank, copies in
+            (1...copies).map { UnoCard(id: "aw-\(rank.rawValue)-\($0)", color: nil, rank: rank) }
+        }
+    }
+
     public static func deck(_ kind: UnoDeckKind) -> [UnoCard] {
         switch kind {
         case .standard: return standardDeck()
         case .express: return expressDeck()
-        case .allWild: return (1...80).map { UnoCard(id: "aw-\($0)", color: nil, rank: .wild) }
+        case .noMercy: return noMercyDeck()
+        case .allWild: return allWildDeck()
         }
     }
 }

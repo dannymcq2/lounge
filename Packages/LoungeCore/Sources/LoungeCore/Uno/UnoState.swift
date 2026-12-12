@@ -7,6 +7,8 @@ public struct UnoPlayerState: Codable, Sendable, Equatable {
     public var marker: SeatMarker
     public var hand: [UnoCard]
     public var calledUno: Bool
+    /// Mercy rule: reached the card limit and left the round.
+    public var knockedOut: Bool
 
     public init(
         playerId: PlayerID,
@@ -14,7 +16,8 @@ public struct UnoPlayerState: Codable, Sendable, Equatable {
         seatIndex: Int,
         marker: SeatMarker,
         hand: [UnoCard] = [],
-        calledUno: Bool = false
+        calledUno: Bool = false,
+        knockedOut: Bool = false
     ) {
         self.playerId = playerId
         self.displayName = displayName
@@ -22,6 +25,7 @@ public struct UnoPlayerState: Codable, Sendable, Equatable {
         self.marker = marker
         self.hand = hand
         self.calledUno = calledUno
+        self.knockedOut = knockedOut
     }
 }
 
@@ -47,6 +51,8 @@ public struct UnoState: Codable, Sendable, Equatable {
     public var passedThisTurn: Bool = false
     /// Most recent launcher result (Attack), for clients to animate.
     public var lastLaunch: UnoLaunch?
+    /// Most recent color roulette: who turned cards over and how many they kept.
+    public var lastRoulette: UnoLaunch?
 
     public func teamIndex(of playerId: PlayerID) -> Int? {
         teams.firstIndex(where: { $0.contains(playerId) })
@@ -57,9 +63,9 @@ public struct UnoState: Codable, Sendable, Equatable {
         return teams[team].first(where: { $0 != playerId })
     }
 
-    /// Teams only: a player who emptied their hand sits out until their partner also goes out.
+    /// Knocked out by the mercy rule, or (teams) emptied their hand and waiting on their partner.
     public func isOut(_ index: Int) -> Bool {
-        !teams.isEmpty && players[index].hand.isEmpty
+        players[index].knockedOut || (!teams.isEmpty && players[index].hand.isEmpty)
     }
 
     public var currentPlayerId: PlayerID? {
