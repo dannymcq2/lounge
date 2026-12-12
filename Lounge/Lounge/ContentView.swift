@@ -6,14 +6,18 @@
 //
 
 import SwiftUI
+import LoungeCore
 
 struct ContentView: View {
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
+        VStack(spacing: 12) {
+            Text(LoungeConfig.displayName)
+                .font(.largeTitle.weight(.semibold))
+            Text("Platform core ready — Milestone 1")
+                .foregroundStyle(.secondary)
+            Text("Default name example: \(DefaultDisplayNames.random(seed: 1))")
+                .font(.footnote)
+                .foregroundStyle(.tertiary)
         }
         .padding()
     }
